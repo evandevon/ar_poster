@@ -86,7 +86,7 @@
   .field > span { font-weight: 700; font-size: 15px; }
   .field small { color: var(--ink-soft); font-size: 14px; }
   .field small.err { color: var(--warn); }
-  input[type=text], input[type=url], input[type=number], select, textarea {
+  input[type=text], input[type=url], input[type=number], input[type=search], select, textarea {
     width: 100%; min-height: 40px; padding: 7px 10px; border: 2px solid #c9ccc6; border-radius: var(--radius); background: var(--paper); }
   input:focus, select:focus, textarea:focus { border-color: var(--line); outline: none; box-shadow: 0 0 0 3px var(--mark); }
   textarea { font-size: 13px; resize: vertical; }
@@ -271,6 +271,26 @@
   .tile { display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--paper); cursor: pointer; font-weight: 700; font-size: 14px; text-align: center; line-height: 1.2; }
   .tile:hover { background: var(--mark); }
   .tile svg { width: 28px; height: 28px; }
+  .tile.lib-tile { background: #fff8c4; border-style: dashed; }
+  .tile.lib-tile:hover, .tile.lib-tile[aria-expanded="true"] { background: var(--mark); }
+  .lib-step > summary .num svg { display: block; }
+  .lib-step > summary h2 small { font: 700 15px var(--ui); color: var(--ink-soft); }
+  .lib-steps { margin: 0 0 14px; padding-left: 22px; font-size: 15px; }
+  .lib-steps li { margin-bottom: 8px; }
+  .btn.small { padding: 4px 10px; font-size: 14px; }
+  .btn.small svg { width: 16px; height: 16px; }
+  .lib-pick { border: 2px solid var(--line); border-radius: var(--radius); padding: 10px; margin: 0 0 12px; background: #fffdf0; }
+  .lib-pick-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .lib-pick input[type=search] { width: 100%; margin-bottom: 8px; }
+  .lib-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; display: grid; gap: 4px; }
+  .lib-list button { width: 100%; display: flex; gap: 10px; align-items: center; padding: 6px 10px; border: 2px solid transparent; border-radius: var(--radius); background: #fff; cursor: pointer; text-align: left; }
+  .lib-list button:hover, .lib-list button:focus-visible { border-color: var(--line); background: var(--mark); }
+  .lib-list svg { width: 18px; height: 18px; flex: none; }
+  .lib-list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-list small { color: var(--ink-soft); flex: none; }
+  .lib-field { background: #fffdf0; border: 2px dashed var(--line); border-radius: var(--radius); padding: 8px 10px; }
+  .lib-field > span { display: flex; gap: 6px; align-items: center; }
+  .lib-field > span svg { width: 18px; height: 18px; }
   .tile small { display: block; font-weight: 400; font-size: 12px; line-height: 1.25; color: var(--muted, #555); }
 
   .layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -470,6 +490,7 @@ const boot = (() => {
     <symbol id="i-a" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
     <symbol id="i-g" viewBox="0 0 24 24"><path d="M8.5 3h7l6.5 11-3.5 6h-13L2 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 3L15 14H2M15.5 3L9 14l-3.5 6" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
     <symbol id="i-o" viewBox="0 0 24 24"><path d="M7 18.5h11a4 4 0 0 0 .6-7.95A6 6 0 0 0 7.1 9.1 4.75 4.75 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 12v4l3.5-2z" fill="currentColor"/></symbol>
+    <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4.5h4.5v15H4zM8.5 4.5H13v15H8.5zM14 5.6l4.3-1.2 3.9 14.5-4.3 1.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 8h4.5M8.5 16H13" stroke="currentColor" stroke-width="1.6"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -518,6 +539,28 @@ const boot = (() => {
     </section>
 
     <aside class="panel">
+      <!-- Teacher setup: the class link library (see "Class link library" in the script) -->
+      <details class="step lib-step" id="stepLib">
+        <summary><span class="num"><svg width="18" height="18"><use href="#i-lib"/></svg></span><h2>Class link library <small class="lib-n" id="libCount"></small></h2><svg class="chev" width="22" height="22"><use href="#i-chev"/></svg></summary>
+        <div class="body">
+          <p class="hint">For teachers: put a class's videos, sounds, pictures, 3D models, links and longer text in a <b>Google Sheet</b> once, then pupils choose from it instead of pasting long links. The QR code only holds short numbers like <b>#3</b>, and fixing something in the sheet fixes every poster that uses it, even printed ones.</p>
+          <ol class="lib-steps">
+            <li>Make a Google Sheet with four columns, in this order: <b>Number | Type | Name | Link or text</b>. <button type="button" class="btn small" id="libHeading"><svg><use href="#i-copy"/></svg>Copy the heading row</button> <small class="hint" id="libHeadingOut" aria-live="polite"></small></li>
+            <li>One thing per row. <b>Type</b> is <b>image</b>, <b>video</b>, <b>sound</b>, <b>3D</b>, <b>link</b>, <b>document</b> or <b>text</b>. For <b>text</b>, type the words in the last column (as long as you like). Any link that works elsewhere here works in the sheet, including Google Drive, OneDrive, YouTube and files in this site's <b>resources</b> folder.</li>
+            <li>Share it as <b>Anyone with the link → Viewer</b> and paste its address below.</li>
+          </ol>
+          <label class="field"><span>Google Sheet link</span><input id="inLib" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" aria-describedby="libStatus"></label>
+          <p class="note-box" id="libStatus" role="status" aria-live="polite" hidden></p>
+          <div class="row" id="libActs" hidden>
+            <button type="button" class="btn primary" id="libPupil"><svg><use href="#i-copy"/></svg>Copy a link for pupils</button>
+            <button type="button" class="btn" id="libReload">Reload the sheet</button>
+            <a class="btn" id="libOpen" target="_blank" rel="noopener">Open the sheet</a>
+            <button type="button" class="btn ghost danger" id="libRemove">Stop using it</button>
+          </div>
+          <p class="hint" style="margin:10px 0 0">Each sheet is one set: make another sheet (or another tab, shared with its own link) for another topic or class. A CSV file works too, such as <b>resources/links/example.csv</b>.</p>
+        </div>
+      </details>
+
       <details class="step" id="stepPoster" open>
         <summary><span class="num">1</span><h2>Poster</h2><svg class="chev" width="22" height="22"><use href="#i-chev"/></svg></summary>
         <div class="body">
@@ -548,6 +591,11 @@ const boot = (() => {
         <summary><span class="num">2</span><h2>Add to your poster</h2><svg class="chev" width="22" height="22"><use href="#i-chev"/></svg></summary>
         <div class="body">
           <div id="inspector" class="inspector" hidden></div>
+          <div class="lib-pick" id="libPick" hidden>
+            <div class="lib-pick-head"><b>From the class link library</b><button type="button" class="btn small ghost" id="libPickClose">Close</button></div>
+            <input type="search" id="libFilter" placeholder="Find…" aria-label="Find in the class link library">
+            <ul id="libList" class="lib-list"></ul>
+          </div>
           <div class="palette" id="palette"></div>
           <p class="layers-head" id="layersHead" hidden>Layers, top first. Drag ⠿ to change which is in front.</p>
           <ul class="layers" id="list"></ul>
@@ -561,7 +609,7 @@ const boot = (() => {
         <div class="body">
           <div class="field"><span>Scene link</span>
             <div class="linkbox"><input type="text" id="longLink" readonly aria-label="Scene link"><button class="btn" id="copyBtn"><svg><use href="#i-copy"/></svg>Copy</button></div>
-            <small><span id="linkLen">0</span> characters. Everything you added lives in this link.</small>
+            <small><span id="linkLen">0</span> characters. Everything you added lives in this link.<span id="libLinkNote" hidden> Things from the class link library are short numbers in it, so keep the sheet shared.</span></small>
           </div>
           <div class="choice" role="radiogroup" aria-label="What the QR code opens">
             <label><input type="radio" name="qrsrc" value="long" checked><span><b>The scene link</b><small>Simplest. The QR code changes when you edit, so reprint after changes.</small></span></label>
@@ -659,6 +707,12 @@ const boot = (() => {
      raise, turn, size) and set camera angles. A Simple / Advanced switch hides the fine-tuning numbers.
    - Layers: items are drawn in scene order (later = in front); the editor's layer list and Layer
      buttons change the order.
+   - Class link library (see "Class link library" below): a teacher lists a class's links and longer text
+     in a Google Sheet (Number | Type | Name | Link or text) and pupils choose from it. Items chosen from it
+     are stored as "#3" with the LIBREF flag, and the sheet's id rides along in the link, so QR codes stay
+     small and fixing the sheet fixes printed posters. The viewer looks the numbers up before showing the
+     poster (keeping a copy of the sheet on the phone for when it can't be reached). Same sheet layout as
+     the AR Panorama tool, plus a "text" type. Editor links: #lib=<sheet> opens the editor with it set.
 
    SOURCE: this file is built from the parts in src/ by build.py (edit the parts, then build).
 
@@ -833,7 +887,17 @@ async function streamBytes(bytes, transform) {
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 // One item -> its list of values (type-specific).
-function packOne(e) {
+function packOne(e, useLib) {
+  // An item chosen from the class link library stores its reference ("#3") instead of its address (or
+  // its text, for Text items), with the LIBREF flag, when the scene carries the library.
+  if (useLib && e.ref) {
+    const c = Object.assign({}, e, { f: (e.f || 0) | LIBREF });
+    if (e.t === 't') c.txt = e.ref; else c.url = e.ref;
+    if (e.t === 'y' || e.t === 'g') c.t = 'v';   // (their ids are stored short: keep the reference as it is)
+    const a = packOne(c, false);
+    if (e.t === 'y' || e.t === 'g') a[0] = String(a[0]).replace(/^v/, e.t);
+    return a;
+  }
   // A turned item stores its angle with its type letter ("y@15" = YouTube turned 15 degrees).
   const rot = Math.round(e.r || 0) % 360;
   const base = [rot ? e.t + '@' + rot : e.t, k3(e.x), k3(e.y), k3(e.w), k3(e.h)];
@@ -854,9 +918,13 @@ function withSpace(e, a) {
   if (e.z) x.z = k3(e.z); if (e.a) x.a = Math.round(e.a); if (e.b) x.b = Math.round(e.b);
   return Object.keys(x).length ? [...a, x] : a;
 }
-async function pack(sc) {
-  const arr = sc.map(e => withSpace(e, packOne(e)));
-  const bytes = new TextEncoder().encode(JSON.stringify([CUT[layout] ? Math.max(3, layout) : LAYOUT_NOW, shapeIdx, arr]));
+// keepLib: carry the library even when nothing uses it yet (the editor's own address).
+async function pack(sc, keepLib) {
+  const useLib = !!libValue && sc.some(e => e.ref);
+  const arr = sc.map(e => withSpace(e, packOne(e, useLib)));
+  const head = [CUT[layout] ? Math.max(3, layout) : LAYOUT_NOW, shapeIdx, arr];
+  if (libValue && (useLib || keepLib)) head.push(libValue);
+  const bytes = new TextEncoder().encode(JSON.stringify(head));
   if ('CompressionStream' in window) {
     try { return 'z' + toB64url(await streamBytes(bytes, new CompressionStream('deflate-raw'))); } catch (e) {}
   }
@@ -866,7 +934,7 @@ async function pack(sc) {
 async function unpack(str) {
   let bytes = fromB64url(str.slice(1));
   if (str[0] === 'z') bytes = await streamBytes(bytes, new DecompressionStream('deflate-raw'));
-  const [ver, shape, arr] = JSON.parse(new TextDecoder().decode(bytes));
+  const [ver, shape, arr, libv] = JSON.parse(new TextDecoder().decode(bytes));
   if (!(ver >= 2 && ver <= LAYOUT_NOW)) throw new Error('This link was made with a different version of the tool.');
   const els = arr.map(a => {
     let e, rest;
@@ -884,6 +952,10 @@ async function unpack(str) {
     else if (e.t === 'y') { e.url = 'https://youtu.be/' + rest[0]; e.f = rest[1] | 0; }
     else if (e.t === 'g') { e.url = 'https://drive.google.com/file/d/' + rest[0] + '/view'; e.f = rest[1] | 0; }
     else { e.url = rest[0]; e.f = rest[1] | 0; if (e.t === 'm' && rest.length >= 4) e.o = [+rest[2] || 0, +rest[3] || 75]; if (e.t === 'm' && rest.length >= 7) e.q = [+rest[4] || 0, +rest[5] || 0, +rest[6] || 0]; }
+    if (e.f & LIBREF) {   // from the class link library: the address (or text) is a reference
+      if (e.t === 't') { e.ref = e.txt; e.txt = ''; }
+      else { e.ref = e.t === 'y' || e.t === 'g' ? rest[0] : e.url; e.url = ''; }
+    }
     if (e.f) e.f &= (AUTO | OPEN | AUDIO | LOOP | FULL | LOOK | SOUND | STAND); // ignore settings from the see-through video experiment
     if (ver === 2) { // old single size -> box
       const s = e.s, n = (e.txt || '').length || 6;
@@ -897,7 +969,7 @@ async function unpack(str) {
     }
     return e;
   });
-  return { shape: SHAPES[shape] ? shape : 0, els, layout: Math.max(3, ver) };
+  return { shape: SHAPES[shape] ? shape : 0, els, layout: Math.max(3, ver), lib: typeof libv === 'string' ? libv : '' };
 }
 
 /* ---------- Building overlay elements (editor and viewer) ---------- */
@@ -1402,6 +1474,229 @@ const AUDIO_DIR = 'resources/audio/', AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|oga|op
 const MODEL_DIR = 'resources/models/', MODEL_EXT = /\.(glb|gltf)$/i;
 const prettyName = n => n.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
 
+/* ---------- Class link library ----------
+   A Google Sheet (or a CSV / text file) listing a class's content by number, so a poster's item can say
+   "#3" instead of a long address or a long piece of text. Each sheet is one curated set. A teacher makes
+   it once; pupils choose from it in the editor, and the viewer looks the numbers up when the poster opens.
+   Same idea and the same sheet layout as the AR Panorama tool's class link library, plus a "text" type.
+
+   The sheet: Number | Type | Name | Link (a heading row is read and skipped; without one, that order).
+     Type: image, video, sound, 3D, link, document or text (a capital first letter is fine), or empty.
+       video -> YouTube, Google Drive, OneDrive or video-file item, worked out from the link.
+       link / document -> a Button that opens it.  text -> a Text item; the Link cell holds the words.
+       Empty -> worked out from the link (offered on every kind of item but Text).
+   Shared as "Anyone with the link can view". Publishing to the web also works.
+
+   In a scene: the library (a Sheet id `<id>[.<gid>]`, a published sheet `e:<id>[.<gid>]`, or a file's
+   address) is the 4th value of the packed array, only when an item uses it. An item that uses it has the
+   LIBREF flag and "#3" (or "#Name") in place of its address (or its text, for Text items).
+   Reading: gviz CSV (no key needed), then the Drive API export; the last copy read is kept in this
+   browser (localStorage arLib:<value>) for when the sheet can't be reached. */
+const LIBREF = 4096;
+const Library = (() => {
+  const CACHE = 'arLib:';
+  const siteBase = () => location.origin + location.pathname.replace(/[^\/]*$/, '');
+  const onThisSite = (owner, repo) => !!SITE_REPO && SITE_REPO.owner.toLowerCase() === owner.toLowerCase() && SITE_REPO.repo.toLowerCase() === repo.toLowerCase();
+  // What to keep in the scene for whatever the teacher pasted (a Sheets address, an id, or a file's address)
+  function idFrom(input) {
+    const s = String(input || '').trim();
+    if (!s) return '';
+    let m = s.match(/docs\.google\.com\/spreadsheets\/d\/e\/([\w-]{20,})/);
+    const gid = (s.match(/[#&?]gid=(\d+)/) || [])[1];
+    if (m) return 'e:' + m[1] + (gid && gid !== '0' ? '.' + gid : '');
+    m = s.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]{20,})/);
+    if (m) return m[1] + (gid && gid !== '0' ? '.' + gid : '');
+    if (/^(e:)?[\w-]{25,}(\.\d+)?$/.test(s)) return s;        // already an id
+    // A GitHub page for a file is a web page about it, which browsers can't read: use the file itself.
+    // A file in this site's own repository becomes its short address (resources/links/class.csv).
+    m = s.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/(?:blob|raw)\/([^\/]+)\/([^?#]+)/i);
+    if (m) return onThisSite(m[1], m[2]) ? m[4] : 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3] + '/' + m[4];
+    m = s.match(/^https?:\/\/raw\.githubusercontent\.com\/([\w.-]+)\/([\w.-]+)\/(?:refs\/heads\/)?([^\/]+)\/([^?#]+)/i);
+    if (m && onThisSite(m[1], m[2])) return m[4];
+    if (location.protocol.startsWith('http') && s.startsWith(siteBase())) return s.slice(siteBase().length);
+    return s;
+  }
+  const isSheet = v => /^(e:)?[\w-]{25,}(\.\d+)?$/.test(v);
+  function sources(value) {
+    if (!isSheet(value)) return [new URL(value, location.href).href];
+    const pub = value.startsWith('e:'), [id, gid] = value.replace(/^e:/, '').split('.');
+    if (pub) return ['https://docs.google.com/spreadsheets/d/e/' + id + '/pub?output=csv' + (gid ? '&gid=' + gid : '')];
+    const list = ['https://docs.google.com/spreadsheets/d/' + id + '/gviz/tq?tqx=out:csv' + (gid ? '&gid=' + gid : '')];
+    if (DRIVE_API_KEY && !gid) list.push('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text%2Fcsv&key=' + encodeURIComponent(DRIVE_API_KEY));
+    return list;
+  }
+  function sheetUrl(value) {
+    if (!isSheet(value)) return new URL(value, location.href).href;
+    const pub = value.startsWith('e:'), [id, gid] = value.replace(/^e:/, '').split('.');
+    return pub ? 'https://docs.google.com/spreadsheets/d/e/' + id + '/pubhtml' : 'https://docs.google.com/spreadsheets/d/' + id + '/edit' + (gid ? '#gid=' + gid : '');
+  }
+
+  // ---- reading the rows (CSV or tab-separated; quoted cells may hold commas and new lines)
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    text = String(text).replace(/^\uFEFF/, '');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ',' || c === '\t') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  const looksLikeLink = c => /^(https?:\/\/|www\.)/i.test(c) ||
+    /^((drive|docs)\.google\.com|youtu\.be|(m\.)?youtube\.com|(www\.)?dropbox\.com|1drv\.ms|onedrive\.live\.com|[\w-]+\.sharepoint\.com)\//i.test(c) ||
+    /^<iframe\s/i.test(c) ||                                                // a OneDrive embed code
+    /^[\w.\/-]+\.[a-z0-9]{2,5}([?#].*)?$/i.test(c) && /\//.test(c) ||       // a file in this site (resources/models/x.glb)
+    /^[\w.-][\w .\/-]*\/[\w .-]*\.[a-z0-9]{2,5}$/i.test(c);                 // …with spaces in its name
+  const TYPES = [['image', 'image'], ['video', 'video'], ['sound', 'sound'], ['3D', 'model'], ['link', 'link'], ['document', 'doc'], ['text', 'text']];
+  const TYPE_LIST = TYPES.map(t => t[0]);
+  function typeFrom(word) {
+    const w = String(word || '').trim();
+    if (!w) return '';
+    const hit = TYPES.find(([t]) => w === t || w === t.charAt(0).toUpperCase() + t.slice(1) || (t === '3D' && w === '3d'));
+    return hit ? hit[1] : null;
+  }
+  const ORDER = ['num', 'type', 'name', 'link'];
+  const HEAD = { num: /^(number|no\.?|#)$/i, type: /^type\b/i, name: /^name$/i, link: /^link\b/i };
+  const HEADING = 'Number\tType (' + TYPE_LIST.join(', ') + ')\tName\tLink or text';
+  // The kind of poster item a link makes, from the link alone
+  function guessItem(link) {
+    const u = String(link || '').trim(), path = u.split(/[?#]/)[0];
+    if (ytId(u) && /youtu/i.test(u)) return 'y';
+    if (/^<iframe/i.test(u) || /1drv\.ms|onedrive\.live\.com|sharepoint\.com|microsoftstream\.com/i.test(u)) return 'o';
+    if (/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(path) || /picsum\.photos/i.test(u)) return 'i';
+    if (AUDIO_EXT.test(path) && !/\.webm$/i.test(path)) return 'a';
+    if (MODEL_EXT.test(path)) return 'm';
+    if (/\.(mp4|webm|mov|m4v|ogv)$/i.test(path)) return 'v';
+    if (/drive\.google\.com\/file/i.test(u)) return 'g';
+    return 'b';
+  }
+  // The poster item a library row makes: '' when it can't make one
+  function itemFor(en) {
+    const link = en.link;
+    switch (en.type) {
+      case 'text': return 't';
+      case 'image': return 'i';
+      case 'sound': return 'a';
+      case 'model': return 'm';
+      case 'link': case 'doc': return 'b';
+      case 'video': { const g = guessItem(link); return 'ygov'.includes(g) ? g : /drive\.google\.com|docs\.google\.com/i.test(link) ? 'g' : 'v'; }
+      default: return guessItem(link);
+    }
+  }
+  /** @returns {{num, name, link, type, typeWord, item, row}[]} type: '' (none given), one of TYPES' values, or 'unknown' */
+  function entriesFrom(text) {
+    const rows = parseCsv(text), out = [];
+    let cols = { num: 0, type: 1, name: 2, link: 3 };
+    rows.forEach((r, i) => {
+      const raw = r.map(c => String(c || '').trim());
+      const m = {};
+      raw.forEach((c, k) => ORDER.forEach(key => { if (m[key] == null && HEAD[key].test(c)) m[key] = k; }));
+      // a heading row: a Link heading and at least one other, and nothing that looks like a link
+      if (m.link != null && Object.keys(m).length >= 2 && !raw.some(looksLikeLink)) { cols = Object.assign({}, cols, m); return; }
+      const typeWord = raw[cols.type] || '', t = typeFrom(typeWord);
+      let link = raw[cols.link] || '';
+      if (t === 'text') { if (!link) return; }                            // the words themselves
+      else {
+        if (!looksLikeLink(link)) link = raw.find(looksLikeLink) || '';    // (a row laid out differently)
+        if (!link) return;                                                  // a note, or an empty row
+        if (/^<iframe/i.test(link)) link = cleanOneDrive(link);
+        else if (!/^https?:\/\//i.test(link) && /^(www\.|(drive|docs)\.google\.com|youtu|m\.youtube|1drv|onedrive|[\w-]+\.sharepoint)/i.test(link)) link = 'https://' + link;
+      }
+      const numCell = raw[cols.num] || '';
+      const name = raw[cols.name] && raw[cols.name] !== link ? raw[cols.name] : '';
+      const en = { num: /^#?\d{1,4}$/.test(numCell) ? numCell.replace(/^#/, '') : '', name, link,
+        type: t === null ? 'unknown' : t, typeWord, row: i + 1 };
+      en.item = itemFor(en);
+      out.push(en);
+    });
+    return out;
+  }
+
+  // ---- loading (a copy is kept in this browser, used when the sheet can't be reached)
+  const loads = new Map();
+  function load(value, fresh) {
+    value = idFrom(value);
+    if (!value) return Promise.reject(new Error('No class link library given.'));
+    if (fresh) loads.delete(value);
+    if (!loads.has(value)) {
+      loads.set(value, (async () => {
+        let lastErr = null;
+        for (const url of sources(value)) {
+          try {
+            const r = await fetch(url, { cache: 'no-store' });
+            if (!r.ok) { lastErr = new Error(r.status === 404 ? 'not found' : 'error ' + r.status); continue; }
+            const text = await r.text();
+            if (/^\s*</.test(text)) { lastErr = new Error('not shared'); continue; }   // a sign-in page, not the sheet
+            const entries = entriesFrom(text);
+            try { localStorage.setItem(CACHE + value, JSON.stringify({ t: Date.now(), entries })); } catch (e) {}
+            return { value, entries, fromCopy: false };
+          } catch (e) { lastErr = e; }
+        }
+        try {
+          const kept = JSON.parse(localStorage.getItem(CACHE + value) || 'null');
+          if (kept && kept.entries) return { value, entries: kept.entries, fromCopy: true };
+        } catch (e) {}
+        loads.delete(value);
+        throw new Error(lastErr && /not shared|401|403/.test(lastErr.message)
+          ? 'The class link library couldn’t be opened. Share the Google Sheet as “Anyone with the link” (Viewer).'
+          : 'The class link library couldn’t be loaded' + (lastErr ? ' (' + lastErr.message + ')' : '') + '. Check the Sheet is shared as “Anyone with the link”.');
+      })());
+    }
+    return loads.get(value);
+  }
+
+  // ---- references: "#3" (by number) or "#Candle video" (by name, when the sheet has no numbers)
+  const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  function find(entries, ref) {
+    const r = String(ref || '').trim().replace(/^#/, '');
+    if (!r || !entries) return null;
+    return entries.find(e => e.num && e.num === r) || entries.find(e => norm(e.name) === norm(r)) || null;
+  }
+  const refFor = en => '#' + (en.num || en.name);
+  const title = en => (en.num ? en.num + '. ' : '') + (en.name || (en.type === 'text' ? en.link.split('\n')[0].slice(0, 40) : en.link));
+  /** Fill in items' addresses (or text) from their references. Returns the references that weren't found. */
+  function resolve(els, entries) {
+    const missing = [];
+    for (const e of els) {
+      if (!e.ref) continue;
+      const en = find(entries, e.ref);
+      if (!en) { missing.push(e.ref); continue; }
+      if (e.t === 't') e.txt = en.link;
+      else e.url = en.link;
+      e.libName = en.name;
+    }
+    return missing;
+  }
+  return { TYPE_LIST, HEADING, idFrom, sheetUrl, entriesFrom, load, find, refFor, title, resolve, itemFor };
+})();
+// The editor's library: { value, entries, fromCopy } once loaded, and the value being used.
+let lib = null, libValue = '';
+// Unpack a scene and fill in anything it takes from a class link library.
+// `missing`: references the library didn't have (or all of them, when it couldn't be loaded).
+async function openScene(str) {
+  const u = await unpack(str);
+  u.missing = [];
+  if (u.lib && u.els.some(e => e.ref)) {
+    try { const L = await Library.load(u.lib); u.libData = L; u.missing = Library.resolve(u.els, L.entries); }
+    catch (err) { u.libError = err.message; u.missing = u.els.filter(e => e.ref).map(e => e.ref); }
+  }
+  return u;
+}
+// What the viewer says when some of a poster's things couldn't be found in its library.
+function libNote(u) {
+  const n = u.missing.length;
+  if (u.libError) return (n === 1 ? 'One thing' : n + ' things') + ' on this poster come from a class link library that couldn’t be loaded (check the Google Sheet is shared as “Anyone with the link”).';
+  return (n === 1 ? 'One thing' : n + ' things') + ' on this poster ' + (n === 1 ? 'isn’t' : 'aren’t') + ' in its class link library any more (' + u.missing.slice(0, 4).join(', ') + ').';
+}
+// The viewer can only show items it has an address (or text) for.
+const viewable = els => els.filter(e => !e.ref || (e.t === 't' ? e.txt : e.url));
+
 /* ---------- 3D models ----------
    Shown with Google's <model-viewer> (free, open source): touch to turn, pinch to zoom, two fingers to
    move.
@@ -1450,6 +1745,7 @@ function changed(rebuildPreview) {
 const snap = n => Math.round(n * 1000) / 1000;
 function label(e) {
   const T = TYPES[e.t];
+  if (e.ref) return (e.t === 'b' && e.txt ? e.txt : T.name) + ' · ' + e.ref + (e.libName && e.t !== 'b' ? ' ' + e.libName : '');
   if (e.t === 'b' || e.t === 'l') return e.txt || T.name;
   if (e.t === 't') return (e.txt || '').split('\n')[0].slice(0, 40) || T.name;
   if (e.t === 'y' && ytId(e.url)) return 'YouTube ' + ytId(e.url);
@@ -1458,6 +1754,8 @@ function label(e) {
 }
 // What still needs filling in (shown in the layers list and inspector).
 function problem(e) {
+  if (e.ref && !(e.t === 't' ? e.txt : e.url))
+    return !libValue ? 'Choose again: no class link library is set' : lib ? e.ref + ' isn’t in the class link library' : 'Waiting for the class link library…';
   if (e.t === 't') return (e.txt || '').trim() ? '' : 'Type your text';
   if (e.t === 'y' && !ytId(e.url)) return e.url ? "That isn't a YouTube link" : 'Paste a YouTube link';
   if (e.t === 'g' && !driveId(e.url)) return e.url ? "That isn't a Google Drive file link" : 'Paste a Google Drive share link';
@@ -1675,6 +1973,7 @@ function renderInspector() {
   box.hidden = false;
   box.innerHTML = `
     <h3>${ICON(e.t)}${T.name}</h3>
+    ${libField(e)}
     ${T.text === 'area' ? `<label class="field"><span>Text</span><textarea data-k="txt" rows="3" placeholder="Type here. Press Enter for a new line.">${esc(e.txt)}</textarea><small class="err" data-err></small></label>`
       : T.text ? `<label class="field"><span>Text</span><input type="text" data-k="txt" value="${esc(e.txt)}"></label>` : ''}
     ${e.t === 'b' ? `<div class="field"><span>When it's tapped</span>
@@ -1766,6 +2065,7 @@ function renderInspector() {
         e[k] = ((Math.round(v) % 360) + 540) % 360 - 180; if (!e[k]) delete e[k];
       } else {
         e[k] = inp.value.trim();
+        if (k === 'url' || (k === 'txt' && e.t === 't')) dropRef(e, box);
         if (k === 'url' && e.t === 'i') e._fit = true;
         if (k === 'url' && e.t === 'm') {
           delete e.o;
@@ -1791,10 +2091,18 @@ function renderInspector() {
     };
   });
   box.querySelectorAll('input[data-btn]').forEach(rb => {
-    rb.onchange = () => { e.f = +rb.dataset.btn ? ((e.f || 0) | SOUND) : ((e.f || 0) & ~SOUND); e.url = ''; changed(true); renderInspector(); };
+    rb.onchange = () => { e.f = +rb.dataset.btn ? ((e.f || 0) | SOUND) : ((e.f || 0) & ~SOUND); e.url = ''; delete e.ref; delete e.libName; changed(true); renderInspector(); };
   });
   const pick = box.querySelector('[data-pick]');
   if (pick) fillSoundPicker(e, box, false);
+  const lp = box.querySelector('[data-libpick]');
+  if (lp) lp.onchange = () => {
+    const en = lib && lib.entries[+lp.value];
+    if (!en) return;
+    if ('ygov'.includes(e.t) && 'ygov'.includes(en.item)) e.t = en.item;   // a different kind of video
+    applyEntry(e, en);
+    renderInspector(); renderPreview(); renderList(); changed(false);
+  };
   const view = box.querySelector('[data-view]');
   if (view) {
     ensureModelViewer().catch(() => {});
@@ -1914,7 +2222,7 @@ function fillSoundPicker(e, box, fresh) {
     if (!e.url) return;
     previewSnd = new Audio(fileSrc(e.url)); previewSnd.onended = () => { previewSnd = null; }; previewSnd.play().catch(() => { previewSnd = null; msg.textContent = "Couldn't play that sound here."; });
   };
-  sel.onchange = () => { if (!sel.value) return; e.url = sel.value; if (urlIn) urlIn.value = e.url; renderPreview(); renderList(); changed(false); if (M) { delete e.o; renderInspector(); return; } box.querySelector('[data-err]') && (box.querySelector('[data-err]').textContent = problem(e)); };
+  sel.onchange = () => { if (!sel.value) return; e.url = sel.value; delete e.ref; delete e.libName; if (urlIn) urlIn.value = e.url; renderPreview(); renderList(); changed(false); if (M) { delete e.o; renderInspector(); return; } box.querySelector('[data-err]') && (box.querySelector('[data-err]').textContent = problem(e)); };
   if (!SITE_REPO) {
     sel.innerHTML = '<option value="">(only on the published site)</option>'; sel.disabled = true;
     msg.textContent = 'Once this page is on GitHub Pages, ' + noun + ' files you put in its ' + DIR + ' folder appear here.';
@@ -1935,6 +2243,144 @@ function fillSoundPicker(e, box, fresh) {
     msg.textContent = list.length + ' ' + noun + (list.length === 1 ? '' : 's') + ' found.';
   }).catch(err => { if (!sel.isConnected) return; sel.innerHTML = '<option value="">Not available</option>'; msg.textContent = err.message; });
 }
+/* ---------- Class link library: the editor side ---------- */
+// Which library rows an item can use: rows of its own kind (any kind of video for a video; sounds for a
+// button that plays a sound), plus rows without a Type (or with one that isn't understood) for anything
+// but Text.
+function libChoices(e) {
+  if (!lib) return [];
+  const kind = e.t === 'b' && (e.f & SOUND) ? 'a' : e.t === 'l' ? 'b' : e.t;
+  return lib.entries.map((en, i) => ({ en, i })).filter(({ en }) =>
+    'ygov'.includes(kind) ? 'ygov'.includes(en.item) : en.item === kind || (kind !== 't' && en.item !== 't' && (en.type === '' || en.type === 'unknown')));
+}
+function libField(e) {
+  if (!lib) return e.ref ? `<p class="note-box">From the class link library: <b>${esc(e.ref)}</b>. ${libValue ? 'Loading the library…' : ''}</p>` : '';
+  const list = libChoices(e);
+  if (!list.length && !e.ref) return '';
+  const cur = e.ref ? lib.entries.indexOf(Library.find(lib.entries, e.ref)) : -1;
+  return `<label class="field lib-field"><span>${ICON('lib')}Choose from the class link library</span>
+    <select data-libpick><option value="">${list.length ? 'Choose…' : 'Nothing of this kind in the library'}</option>${list.map(({ en, i }) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${esc(Library.title(en))}</option>`).join('')}</select>
+    <small data-libmsg>${e.ref ? (cur >= 0 ? 'Uses <b>' + esc(e.ref) + '</b> from the library: changing the sheet changes this poster, even printed copies.' : '<b>' + esc(e.ref) + '</b> isn’t in the library any more. Choose again.') : 'Or fill it in yourself below.'}</small></label>`;
+}
+// Use a library row for an item.
+function applyEntry(e, en) {
+  e.ref = Library.refFor(en); e.libName = en.name;
+  if (e.t === 't') e.txt = en.link;
+  else {
+    e.url = en.link;
+    if (e.t === 'i') e._fit = true;
+    if (e.t === 'm') delete e.o;
+    if (e.t === 'b' && (!e.txt || e.txt === 'Tap me') && en.name) e.txt = en.name;
+  }
+}
+// Typing an address (or a Text item's words) yourself stops using the library row.
+function dropRef(e, box) {
+  if (!e.ref) return;
+  delete e.ref; delete e.libName;
+  const lp = box.querySelector('[data-libpick]'), m = box.querySelector('[data-libmsg]');
+  if (lp) lp.value = ''; if (m) m.textContent = 'Or fill it in yourself below.';
+}
+// The "From the class link library" list under the Add tiles: picking a row adds the right kind of item.
+function addFromLibrary(en) {
+  const t = en.item || 'b';
+  addType(t);
+  const e = scene[scene.length - 1];
+  if (t === 't' && en.link.length > 90) { e.h = Math.min(0.5, 0.14 + Math.ceil((en.link.length - 90) / 90) * 0.06); e.y = snap(Math.max(0.03, e.y - (e.h - 0.14) / 2)); }
+  applyEntry(e, en);
+  $('#libPick').hidden = true; syncLibTile();
+  select(scene.length - 1, true); renderPreview(); changed(false);
+  toast('Added ' + (en.name || TYPES[t].name));
+}
+function fillLibList() {
+  const ul = $('#libList'), q = $('#libFilter').value.trim().toLowerCase();
+  ul.innerHTML = '';
+  if (!lib) return;
+  const rows = lib.entries.filter(en => !q || (en.num + ' ' + en.name + ' ' + en.typeWord + ' ' + (en.type === 'text' ? en.link : '')).toLowerCase().includes(q));
+  for (const en of rows) {
+    const li = document.createElement('li'), t = en.item || 'b';
+    li.innerHTML = `<button type="button">${ICON(t)}<span>${esc(Library.title(en))}</span><small>${esc(TYPES[t].name)}</small></button>`;
+    li.firstChild.onclick = () => addFromLibrary(en);
+    ul.appendChild(li);
+  }
+  if (!rows.length) ul.innerHTML = '<li class="hint" style="margin:4px">Nothing matches.</li>';
+  $('#libFilter').hidden = lib.entries.length < 8;
+}
+function syncLibTile() {
+  const tile = $('#libTile');
+  if (!tile) return;
+  tile.hidden = !(lib && lib.entries.length);
+  tile.setAttribute('aria-expanded', String(!$('#libPick').hidden));
+}
+// The teacher panel: what was loaded, and anything odd in the sheet.
+function renderLibUi(state, msg) {
+  const st = $('#libStatus'), n = lib ? lib.entries.length : 0;
+  $('#libActs').hidden = !libValue;
+  $('#libCount').textContent = lib ? '(' + n + ')' : '';
+  if (libValue) $('#libOpen').href = Library.sheetUrl(libValue);
+  st.hidden = !libValue; st.style.borderLeftColor = state === 'error' ? 'var(--warn)' : '';
+  if (state === 'loading') st.textContent = 'Loading the sheet…';
+  else if (state === 'error') st.textContent = msg;
+  else if (lib) {
+    const counts = {};
+    lib.entries.forEach(en => { const nm = TYPES[en.item || 'b'].name; counts[nm] = (counts[nm] || 0) + 1; });
+    const odd = lib.entries.filter(en => en.type === 'unknown');
+    st.innerHTML = (n ? `<b>${n} thing${n === 1 ? '' : 's'}</b> ready to choose: ` + Object.entries(counts).map(([k, c]) => c + ' × ' + esc(k)).join(', ') + '.'
+      : 'The sheet has nothing in it yet (each row needs a link, or a Type of <b>text</b>).') +
+      (lib.fromCopy ? ' <br>Couldn’t reach the sheet, so this is the copy saved on this device.' : '') +
+      (odd.length ? '<br>' + odd.slice(0, 3).map(en => `Row ${en.row}: “${esc(en.typeWord)}” isn’t one of the types (${Library.TYPE_LIST.join(', ')}), so it’s offered on every kind of item.`).join('<br>') : '');
+  }
+  if (document.activeElement !== $('#inLib')) $('#inLib').value = libValue ? (/^(e:)?[\w-]{25,}(\.\d+)?$/.test(libValue) ? Library.sheetUrl(libValue) : libValue) : '';
+  syncLibTile();
+  if (!$('#libPick').hidden) fillLibList();
+}
+let libSeq = 0;
+async function setLibrary(input, fresh) {
+  const v = Library.idFrom(input), my = ++libSeq;
+  libValue = v; lib = null;
+  if (!v) { $('#libPick').hidden = true; renderLibUi(); return; }
+  renderLibUi('loading');
+  try {
+    const L = await Library.load(v, fresh);
+    if (my !== libSeq) return;
+    lib = L;
+    Library.resolve(scene, L.entries);
+    renderLibUi();
+  } catch (err) {
+    if (my !== libSeq) return;
+    renderLibUi('error', err.message);
+  }
+  renderList(); renderInspector(); renderPreview(); changed(false);
+}
+function initLibrary() {
+  const tile = document.createElement('button');
+  tile.className = 'tile lib-tile'; tile.id = 'libTile'; tile.hidden = true;
+  tile.setAttribute('aria-controls', 'libPick');
+  tile.innerHTML = ICON('lib') + '<b>From the class library</b><small>Choose something your teacher has listed</small>';
+  tile.onclick = () => { const p = $('#libPick'); p.hidden = !p.hidden; if (!p.hidden) { $('#libFilter').value = ''; fillLibList(); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } syncLibTile(); };
+  $('#palette').prepend(tile);
+  $('#libPickClose').onclick = () => { $('#libPick').hidden = true; syncLibTile(); };
+  $('#libFilter').oninput = fillLibList;
+  let t = 0;
+  $('#inLib').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (Library.idFrom($('#inLib').value) !== libValue) setLibrary($('#inLib').value, false); }, 500); });
+  $('#inLib').addEventListener('change', () => { clearTimeout(t); if (Library.idFrom($('#inLib').value) !== libValue) setLibrary($('#inLib').value, false); });
+  $('#libReload').onclick = () => setLibrary(libValue, true);
+  $('#libRemove').onclick = () => {
+    if (scene.some(e => e.ref) && !confirm('Things chosen from the library keep their links, but changing the sheet won’t change them any more. Stop using the library?')) return;
+    scene.forEach(e => { delete e.ref; delete e.libName; });
+    setLibrary('', false); renderList(); renderInspector(); changed(false);
+  };
+  $('#libPupil').onclick = async () => {
+    const link = location.href.split('#')[0] + '#lib=' + encodeURIComponent(libValue);
+    try { await navigator.clipboard.writeText(link); toast('Link for pupils copied'); }
+    catch (e) { prompt('Copy this link for pupils:', link); }
+  };
+  $('#libHeading').onclick = async () => {
+    const out = $('#libHeadingOut');
+    try { await navigator.clipboard.writeText(Library.HEADING); out.textContent = 'Copied: click cell A1 of a new Google Sheet and paste.'; }
+    catch (e) { out.textContent = 'Type these in row 1: Number, Type, Name, Link or text.'; }
+  };
+}
+
 function deleteSelected() {
   if (sel < 0) return;
   scene.splice(sel, 1);
@@ -1955,12 +2401,14 @@ function addType(t) {
 
 async function updateExport() {
   packed = scene.length ? await pack(scene) : '';
+  const keep = scene.length ? await pack(scene, true) : '';   // the editor's own address also keeps the library
+  $('#libLinkNote').hidden = !(libValue && scene.some(e => e.ref));
   const base = location.href.split('#')[0];
   const link = packed ? base + '#d=' + packed : '';
   $('#longLink').value = link;
   $('#linkLen').textContent = link.length;
   $('#testLink').href = link || '#';
-  history.replaceState(null, '', packed ? '#e=' + packed : location.pathname + location.search);
+  history.replaceState(null, '', keep ? '#e=' + keep : libValue ? '#lib=' + encodeURIComponent(libValue) : location.pathname + location.search);
   const own = document.querySelector('input[name=qrsrc]:checked').value === 'own';
   const qrText = own ? $('#ownLink').value.trim() : link;
   const info = $('#qrInfo');
@@ -2070,6 +2518,7 @@ function initEditor() {
     b.onclick = () => addType(t);
     pal.appendChild(b);
   }
+  initLibrary();
   $('#sampleBtn').onclick = () => {
     if (scene.length && !confirm('Replace what you have added with the example?')) return;
     scene = [
@@ -4081,13 +4530,13 @@ function posterQR(data) {
 async function switchPoster(d) {
   switching = true;
   try {
-    const u = await unpack(d);
-    shapeIdx = u.shape; layout = u.layout; scene = u.els; packed = d;
+    const u = await openScene(d);
+    shapeIdx = u.shape; layout = u.layout; scene = viewable(u.els); packed = d;
     history.replaceState(null, '', location.pathname + location.search + '#d=' + d);   // (no reload)
     resetTracking(); lastSeen = 0; adviceShown = false; setOtherPoster(false);
     showOverlays(false);
     buildLayer();
-    showNote('New poster found');
+    showNote(u.missing.length ? libNote(u) : 'New poster found');
   } catch (e) { showNote("Found another poster, but couldn't read its link."); }
   switching = false;
 }
@@ -4264,7 +4713,7 @@ function onDetect(r, now) {
   if (!scene && /#[de]=/.test(r.data)) {
     const data = r.data.split(/#[de]=/)[1];
     scene = 'loading';
-    unpack(data).then(u => { shapeIdx = u.shape; layout = u.layout; scene = u.els; packed = data; buildLayer(); })
+    openScene(data).then(u => { shapeIdx = u.shape; layout = u.layout; scene = viewable(u.els); packed = data; buildLayer(); if (u.missing.length) showNote(libNote(u)); })
       .catch(() => { scene = null; setStatus("Found a scene link, but couldn't read it."); });
   }
   if (Array.isArray(scene) && r.data) posterQR(r.data);
@@ -4688,7 +5137,10 @@ async function route() {
     document.body.style.overflow = 'hidden';
     scene = null; packed = '';
     if (h.startsWith('#d=')) {
-      try { packed = h.slice(3); const u = await unpack(packed); shapeIdx = u.shape; layout = u.layout; scene = u.els; }
+      try {
+        packed = h.slice(3); const u = await openScene(packed); shapeIdx = u.shape; layout = u.layout; scene = viewable(u.els);
+        $('#startMsg').textContent = 'Point your camera at the poster.' + (u.missing.length ? ' ' + libNote(u) : '');
+      }
       catch (e) { $('#startMsg').textContent = "This scene link couldn't be read. " + (e.message.includes('version') ? e.message : 'It may be incomplete.'); }
     }
     held = false; $('#holdBtn').textContent = 'Hold';
@@ -4705,13 +5157,16 @@ async function route() {
     clearMedia();
     document.body.style.overflow = '';
     scene = []; layout = LAYOUT_NOW; loadedLayout = LAYOUT_NOW;
+    let libIn = '';
+    if (h.startsWith('#lib=')) libIn = decodeURIComponent(h.slice(5));   // a teacher's link for pupils
     if (h.startsWith('#e=')) {
       // Editing always moves to the current (biggest) QR layout: a reprinted poster gets a new QR code
       // holding the new link, and posters printed before keep working from their own QR codes.
       // (Only "My own link" posters can't tell the difference: the note offers to keep the old size.)
-      try { const u = await unpack(h.slice(3)); shapeIdx = u.shape; loadedLayout = u.layout; scene = u.els; }
+      try { const u = await unpack(h.slice(3)); shapeIdx = u.shape; loadedLayout = u.layout; scene = u.els; libIn = u.lib || libValue; }
       catch (e) { alert("That scene link couldn't be read. " + (e.message.includes('version') ? e.message : '')); }
     }
+    setLibrary(libIn, false);   // (fills in items' addresses from it once it loads)
     syncShapeUI();
     showLayoutNote();
     sel = -1; setPosterMode(false);
