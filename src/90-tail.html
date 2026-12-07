@@ -1,0 +1,62 @@
+/* ---------- Routing ---------- */
+async function route() {
+  stopCamera();
+  const h = location.hash;
+  if (h.startsWith('#d=') || h === '#scan') {
+    $('#editor').hidden = true; $('#viewer').hidden = false;
+    document.body.style.overflow = 'hidden';
+    scene = null; packed = '';
+    if (h.startsWith('#d=')) {
+      try {
+        packed = h.slice(3); const u = await openScene(packed); shapeIdx = u.shape; layout = u.layout; scene = viewable(u.els);
+        $('#startMsg').textContent = 'Point your camera at the poster.' + (u.missing.length ? ' ' + libNote(u) : '');
+      }
+      catch (e) { $('#startMsg').textContent = "This scene link couldn't be read. " + (e.message.includes('version') ? e.message : 'It may be incomplete.'); }
+    }
+    held = false; $('#holdBtn').textContent = 'Hold';
+    showOverlays(false);
+    $('#startPanel').hidden = false;
+    const yt = buildLayer();
+    // The poster's videos and pictures: wait for them behind the loading screen (shown again when
+    // arriving from the editor).
+    const hasMedia = layerEls('img,iframe,video,audio,model-viewer').length || (Array.isArray(scene) && scene.some(isStand)) || yt.length;
+    if (hasMedia && !document.body.classList.contains('booting')) { boot.show('Loading the poster…'); trackLayerMedia(yt); boot.end(); }
+    else if (hasMedia) trackLayerMedia(yt);
+  } else {
+    $('#viewer').hidden = true; $('#editor').hidden = false;
+    clearMedia();
+    document.body.style.overflow = '';
+    scene = []; layout = LAYOUT_NOW; loadedLayout = LAYOUT_NOW;
+    let libIn = '';
+    if (h.startsWith('#lib=')) libIn = decodeURIComponent(h.slice(5));   // a teacher's link for pupils
+    if (h.startsWith('#e=')) {
+      // Editing always moves to the current (biggest) QR layout: a reprinted poster gets a new QR code
+      // holding the new link, and posters printed before keep working from their own QR codes.
+      // (Only "My own link" posters can't tell the difference: the note offers to keep the old size.)
+      try { const u = await unpack(h.slice(3)); shapeIdx = u.shape; loadedLayout = u.layout; scene = u.els; libIn = u.lib || libValue; }
+      catch (e) { alert("That scene link couldn't be read. " + (e.message.includes('version') ? e.message : '')); }
+    }
+    setLibrary(libIn, false);   // (fills in items' addresses from it once it loads)
+    syncShapeUI();
+    showLayoutNote();
+    sel = -1; setPosterMode(false);
+    $('#aSide').classList.remove('editing'); $('#aEditingBar').hidden = true;
+    document.querySelectorAll('#editor dialog[open]').forEach(d => d.close());
+    renderList(); renderInspector();
+    drawPreviewPoster(); renderPreview();
+    updateExport();
+  }
+}
+
+boot.libs.then(async () => {
+  initEditor();
+  initMakerUi();
+  initViewer();
+  addEventListener('hashchange', route);
+  await route();
+  boot.end();
+  firstVisit();
+});
+</script>
+</body>
+</html>

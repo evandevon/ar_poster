@@ -5,3 +5,4 @@ Number,"Type (image, video, sound, 3D, link, document, text)",Name,Link or text
 4,link,NASA,https://www.nasa.gov
 5,text,About water,"Water is made of molecules. Each molecule has one oxygen atom and two hydrogen atoms.
 Turn the 3D model to see how they join."
+6,3D,Bridge (builds itself),resources/models/sample-bridge.zip

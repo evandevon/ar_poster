@@ -10,7 +10,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root {
     color-scheme: light;
@@ -383,6 +383,304 @@
   #startPanel p { max-width: 34ch; font-size: 18px; margin: 0; }
   #startPanel button { font: 700 18px var(--ui); min-height: 52px; padding: 8px 28px; border-radius: 999px; border: 2px solid #000; background: var(--mark); color: #000; cursor: pointer; }
   #startPanel #otherCamBtn { background: transparent; color: #fff; border-color: #fff; font-size: 16px; min-height: 44px; }
+
+  /* =====================================================================================================
+     The editor, "style A" (7 Dec): the same bright workplane as the AR Panorama tour maker.
+     Colours: each kind of thing always has the same colour, everywhere (tiles, library, list, settings):
+       picture blue · video red · sound purple · words gold · 3D orange · button green
+     Orange (--brass) is for the main actions (Share, Download, Start making); teal (--select) means chosen.
+     The viewer keeps its own look (these tokens are only set inside #editor and the dialogs).
+     ===================================================================================================== */
+  #editor {
+    --slate: #1c2430; --paper-a: #e9eef5; --card-2: #f4f7fb; --card-hover: #eaf0f8;
+    --ink: #1c2430; --ink-soft: #4b5563; --ink-faint: #6b7280; --line-a: #d5dde8; --line-strong: #8a96a8;
+    --brass: #c2410c; --brass-hover: #a83a0b; --select: #0f766e; --select-bg: #e6f4f2; --select-text: #0b5c56;
+    --ok: #146c3f; --danger: #b42318; --note: #7a5300; --warn-bg: #fff7e0;
+    --t-play: #1f6fd6; --t-look: #7c3aed; --t-place: #b7791f;
+    --k-image: #1f6fd6; --k-video: #d13438; --k-audio: #7c3aed; --k-text: #b7791f; --k-model: #c2410c; --k-link: #1a7f4b; --k-doc: #0f766e;
+    --sans: ui-rounded, "Nunito", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --line: #b9c4d3; --mark: #e6f4f2; --mark-deep: #0f766e; --warn: #b42318; --radius: 12px;
+    display: flex; flex-direction: column; min-height: 100vh; background: var(--paper-a); font-family: var(--sans);
+  }
+  #editor[hidden] { display: none !important; }
+  #editor .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #editor :focus-visible { outline: 3px solid var(--select); outline-offset: 2px; }
+  #editor .help { margin: 8px 0 0; font-size: .9rem; color: var(--ink-soft); line-height: 1.45; }
+  #editor .hint { color: var(--ink-soft); }
+  #editor .btn { border-radius: 12px; font-weight: 800; border-color: var(--line); color: var(--ink); }
+  #editor .btn:hover { background: var(--card-hover); }
+  #editor .btn.primary { background: var(--select); border-color: var(--select); color: #fff; }
+  #editor .btn.primary:hover { background: #0b5c56; }
+  #editor .btn.ghost { border-color: transparent; background: transparent; }
+  #editor .btn.ghost:hover { background: var(--card-hover); }
+  #editor .btn.danger { color: var(--danger); border-color: currentColor; }
+  #editor .btn.ghost.danger { border-color: transparent; }
+  #editor .btn[aria-pressed="true"] { background: var(--select-bg); border-color: var(--select); color: var(--select-text); }
+  #editor input[type=text], #editor input[type=url], #editor input[type=number], #editor input[type=search], #editor select, #editor textarea {
+    border-color: var(--line); border-radius: 10px; background: #fff; }
+  #editor input:focus, #editor select:focus, #editor textarea:focus { border-color: var(--select); box-shadow: 0 0 0 3px color-mix(in srgb, var(--select) 22%, transparent); }
+  #editor .toggle input, #editor .choice input, #editor input[type=range] { accent-color: var(--select); }
+  #editor .note-box { border-left-color: var(--select); background: var(--card-2); border-radius: 0 10px 10px 0; }
+  #toast { background: var(--slate, #1c2430); font-family: ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif; }
+
+  /* ---------------------------------------------------------------- top bar */
+  .a-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 16px;
+    background: #fff; border-bottom: 2px solid var(--line-a); flex-wrap: wrap; }
+  .a-logo { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--k-image); color: #fff; text-decoration: none; }
+  .a-logo svg { width: 26px; height: 26px; }
+  .a-brand { font: 900 1.2rem/1 var(--sans); margin-right: 8px; }
+  .a-tools { display: flex; gap: 4px; }
+  .a-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 72px; height: 58px; border: 0;
+    border-radius: 12px; background: transparent; color: #3c4858; font: 800 .78rem var(--sans); cursor: pointer; text-decoration: none; }
+  .a-tool svg { width: 24px; height: 24px; }
+  .a-tool:hover { background: var(--card-hover); }
+  .a-grow { flex: 1; }
+  .a-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 14px;
+    font: 900 1.02rem var(--sans); cursor: pointer; text-decoration: none; }
+  .a-btn svg { width: 20px; height: 20px; flex: none; }
+  .a-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .a-try { border: 2px solid var(--k-link); background: #fff; color: #146c3f; }
+  .a-try:hover:not(:disabled) { background: #eaf6ef; }
+  .a-share, .a-primary { border: 0; background: var(--brass); color: #fff; box-shadow: 0 3px 0 #8a2e08; }
+  .a-share:hover:not(:disabled), .a-primary:hover:not(:disabled) { background: var(--brass-hover); }
+  .a-ghost-btn { border: 2px solid var(--line); background: #fff; color: var(--ink); }
+  .a-ghost-btn:hover { background: var(--card-hover); }
+  @media (max-width: 640px) { .a-brand { display: none; } .a-tool { width: 60px; } .a-btn { padding: 0 14px; } }
+
+  /* ---------------------------------------------------------------- the poster and the side panel */
+  .a-work { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; min-height: 0; }
+  .a-stage { position: relative; display: flex; flex-direction: column; padding: 12px 14px 14px; border: 2px solid var(--line-a); border-radius: 20px; background: #fff; min-width: 0; }
+  .a-pv-head { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-bottom: 8px; }
+  .a-hint { margin: 0; font-size: .9rem; color: var(--ink-soft); font-weight: 700; }
+  #editor #preview { border-radius: 14px; min-height: 460px;
+    background-color: #dfe7f1;
+    background-image: linear-gradient(#9fb4cf55 1px, transparent 1px), linear-gradient(90deg, #9fb4cf55 1px, transparent 1px),
+      linear-gradient(#9fb4cf26 1px, transparent 1px), linear-gradient(90deg, #9fb4cf26 1px, transparent 1px);
+    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; }
+  #editor #pvPoster { box-shadow: 0 6px 22px rgba(20, 30, 50, .28); }
+  #editor .stage-tools { right: 26px; bottom: 26px; border: 2px solid var(--line-a); border-radius: 14px; box-shadow: 0 2px 8px rgba(20, 30, 50, .12); }
+  #editor .stage-tools .btn { border: 0; }
+  #editor .pv3d-bar { left: 26px; top: 56px; }
+  .a-pick-poster { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; }
+  body.has-picture .a-pick-poster, body.has-things .a-pick-poster, #preview.pv3d ~ .a-pick-poster { display: none; }
+  #editor .stage-chip { top: 56px; background: #fff; border: 2px solid var(--select); border-radius: 16px; padding: 6px 8px 6px 16px; flex-wrap: wrap;
+    box-shadow: 0 4px 14px rgba(20, 30, 50, .18); font-weight: 800; z-index: 4; max-width: calc(100% - 40px); }
+  #editor .stage-chip[hidden] { display: none; }
+  .chip-size { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+  .chip-size input { width: 130px; }
+  /* selection: teal like the tour maker */
+  #editor .ar-sel { outline: var(--sw) solid var(--select); box-shadow: 0 0 0 calc(var(--sw) * 2) #ffffffd0; }
+  #editor .hd { background: #fff; border-color: var(--select); border-radius: 50%; }
+  #editor .hd.rot { background: var(--select); }
+  #editor .hd.rot::after { background: var(--select); }
+  #editor .h3d { background: #fff; border-color: var(--select); color: var(--select-text); }
+  #editor .ar-el.sel3d { outline-color: var(--select); }
+  #editor #pvLayer .ar-el.is3d::after { background: var(--k-model); }
+
+  .a-side { display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 2px solid var(--line-a); border-radius: 20px; background: #fff; min-width: 0; }
+  .a-h { margin: 0 0 12px; font: 900 1.25rem/1.2 var(--sans); }
+  .a-h-small { font-size: 1rem; margin-bottom: 8px; }
+  .a-h #aCount { color: var(--ink-soft); font-weight: 700; }
+  .a-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 12px; background: var(--card-2); }
+  .a-tabs[hidden] { display: none; }
+  .a-tabs button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: #3c4858; font: 800 .9rem var(--sans); cursor: pointer; }
+  .a-tabs button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  .a-tabs #aTabLib[aria-selected="true"] { color: var(--select-text); }
+
+  /* kind colours */
+  [data-kind="image"] { --kc: var(--k-image); } [data-kind="video"] { --kc: var(--k-video); } [data-kind="audio"] { --kc: var(--k-audio); }
+  [data-kind="text"] { --kc: var(--k-text); } [data-kind="model"] { --kc: var(--k-model); } [data-kind="link"] { --kc: var(--k-link); }
+  [data-kind="doc"] { --kc: var(--k-doc); }
+
+  /* the tiles: big, with a coloured square each */
+  .add-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .add-kind { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-height: 100px; padding: 14px 10px 10px;
+    border: 2px solid var(--line-a); border-radius: 16px; background: #fff; color: var(--ink); font: 800 .98rem var(--sans); cursor: pointer; text-align: center; }
+  .add-kind small { font: 600 .76rem/1.25 var(--sans); color: var(--ink-soft); }
+  .add-kind:hover { border-color: var(--kc); background: color-mix(in srgb, var(--kc) 7%, #fff); transform: translateY(-1px); }
+  .add-kind:active { transform: translateY(1px); }
+  .ak-ico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--kc); color: #fff; }
+  .ak-ico svg { width: 26px; height: 26px; }
+  .a-add-help { margin-top: 10px; }
+
+  /* class library tab */
+  .a-lib-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .a-chip { min-height: 36px; padding: 0 12px; border: 2px solid var(--kc, var(--ink)); border-radius: 18px; background: #fff;
+    color: color-mix(in srgb, var(--kc, var(--ink)) 75%, #000); font: 800 .82rem var(--sans); cursor: pointer; }
+  .a-chip[data-kind=""] { --kc: #1c2430; }
+  .a-chip[aria-pressed="true"] { background: var(--kc); color: #fff; }
+  #libFilter { margin-bottom: 10px; }
+  .a-lib-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .a-lib-item { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+    min-height: 60px; padding: 8px 10px; border: 2px solid var(--line-a); border-bottom: 5px solid var(--kc); border-radius: 14px; background: #fff;
+    text-align: left; cursor: pointer; font-family: var(--sans); color: var(--ink); }
+  .a-lib-item:hover { border-color: var(--kc); }
+  .a-lib-ico { grid-row: 1 / span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--kc); color: #fff; }
+  .a-lib-ico svg { width: 20px; height: 20px; }
+  .a-lib-name { font-weight: 900; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .a-lib-kind { font-size: .76rem; font-weight: 800; color: color-mix(in srgb, var(--kc) 75%, #000); }
+  .a-lib-none { grid-column: 1 / -1; margin: 4px; color: var(--ink-soft); }
+
+  /* on your poster: the layer list */
+  #editor .layers li button { min-height: 48px; border: 2px solid var(--line-a); border-left: 6px solid var(--kc, var(--brass)); border-radius: 14px; background: #fff; font-family: var(--sans); font-weight: 800; color: var(--ink); }
+  #editor .layers li button:hover { background: var(--card-hover); }
+  #editor .layers li button.on { border-color: var(--select); background: var(--select-bg); }
+  #editor .layers li button svg { width: 26px; height: 26px; padding: 4px; border-radius: 8px; background: var(--kc); color: #fff; }
+  #editor .layers li button .warn { color: var(--danger); font-size: .78rem; font-weight: 800; flex: none; }
+  #editor .layers .grip { border-radius: 12px; background: var(--card-2); color: var(--ink-soft); }
+  #editor .layers li { gap: 6px; }
+  #editor .layers { gap: 6px; }
+
+  /* while a thing is chosen, the panel is just its settings, with Done at the top */
+  .a-back { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 16px 0 10px; border: 0; border-radius: 12px;
+    background: var(--select); color: #fff; font: 900 1rem var(--sans); cursor: pointer; }
+  .a-back svg { width: 20px; height: 20px; }
+  .a-side.editing .a-adding, .a-side.editing .a-inposter { display: none; }
+  body.has-things .a-inposter #layersEmpty { display: none; }
+
+  /* the chosen thing's settings */
+  #editor .inspector { margin: 0; padding: 0; border: 0; background: none; }
+  #editor .inspector h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font: 900 1.25rem/1.2 var(--sans); }
+  #editor .inspector h3 svg { width: 38px; height: 38px; padding: 8px; border-radius: 12px; background: var(--kc); color: #fff; }
+  #editor .inspector .field > span { font-size: .92rem; font-weight: 800; }
+  #editor .lib-field { background: var(--select-bg); border: 2px solid color-mix(in srgb, var(--select) 40%, var(--line-a)); border-radius: 14px; padding: 10px 12px; }
+  #editor .lib-field > span { color: var(--select-text); }
+  .sc-box { margin: 0 0 12px; padding: 12px 14px 4px; border: 2px solid color-mix(in srgb, var(--tint) 30%, var(--line-a)); border-left: 6px solid var(--tint);
+    border-radius: 14px; background: color-mix(in srgb, var(--tint) 5%, #fff); }
+  .sc-box-h { margin: 0 0 10px; font: 900 .8rem/1.2 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: color-mix(in srgb, var(--tint) 75%, #000); }
+  .sc-play { --tint: var(--t-play); } .sc-build { --tint: var(--k-model); } .sc-look { --tint: var(--t-look); } .sc-place { --tint: var(--t-place); }
+  .sc-later { margin: 4px 0 12px; padding: 10px 12px; border: 2px dashed var(--line-a); border-radius: 12px; color: var(--ink-soft); font-size: .88rem; font-weight: 700; }
+  #editor .sc-box select { margin-top: 2px; }
+  #editor .sc-box output { float: right; font-weight: 800; color: var(--ink-soft); }
+  .sc-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  #editor .inspector details summary { font-weight: 800; }
+
+  @media (min-width: 1000px) {
+    html:has(#editor:not([hidden])) { height: 100%; overflow: hidden; }
+    #editor { height: 100vh; min-height: 0; }
+    .a-work { grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 420px); grid-template-rows: minmax(0, 1fr); }
+    .a-stage { min-height: 0; }
+    #editor #preview { min-height: 0; }
+    .a-side { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  }
+  @media (max-width: 999px) { #editor #preview { min-height: 62vh; } }
+
+  /* ---------------------------------------------------------------- the big panels (dialogs) */
+  .a-dialog { width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 24px;
+    background: var(--paper-a); color: var(--ink); box-shadow: 0 24px 60px rgba(10, 20, 40, .35); overflow: auto; font-family: var(--sans); }
+  .a-dialog::backdrop { background: rgba(20, 28, 40, .55); }
+  .a-dlg-head { position: relative; padding: 24px 72px 8px 28px; }
+  .a-dlg-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 900 2rem/1.15 var(--sans); }
+  .a-dlg-head p { margin: 6px 0 0; font-size: 1.05rem; font-weight: 600; color: var(--ink-soft); }
+  .a-close { position: absolute; right: 18px; top: 18px; width: 48px; height: 48px; border: 0; border-radius: 14px; background: #fff;
+    color: #3c4858; font: 800 1.7rem/1 var(--sans); cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  .a-dlg-body { display: grid; gap: 18px; padding: 8px 28px; }
+  .a-dlg-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 16px 28px 24px; }
+  .a-card { padding: 22px; border: 2px solid var(--line-a); border-radius: 20px; background: #fff; }
+  .a-card-h { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font: 900 1.25rem/1.2 var(--sans); }
+  .a-card-h small { font: 700 .95rem var(--sans); color: var(--ink-soft); }
+  .a-badge { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 12px; color: #fff; background: var(--k-doc); }
+  .a-badge svg { width: 22px; height: 22px; }
+  .a-green { background: var(--k-link); }
+
+  /* your poster */
+  .a-poster-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #editor #shapePick { display: flex; width: 100%; border-color: var(--line); border-radius: 14px; }
+  #editor .seg span { padding: 10px 6px; font-weight: 800; }
+  #editor .seg input:checked + span { background: var(--select); color: #fff; }
+  .a-frame-explain { display: flex; gap: 14px; align-items: center; margin-top: 16px; padding: 12px 16px; border: 2px solid #f0d48a; border-radius: 16px; background: #fff7e0; }
+  .a-frame-explain svg { width: 44px; height: 44px; flex: none; }
+  .a-frame-explain p { margin: 0; font-weight: 700; font-size: .95rem; }
+  #editor .upload { border-color: var(--line-strong); border-radius: 16px; padding: 26px 18px; background: var(--card-2); }
+  #editor .upload:hover, #editor .upload.drag { border-color: var(--select); background: var(--select-bg); }
+  #editor .upload b { font-size: 1.1rem; }
+
+  /* settings */
+  .a-settings { width: min(860px, calc(100vw - 32px)); }
+  #editor .mode-switch { display: inline-flex; margin: 0; border: 2px solid var(--line); border-radius: 14px; overflow: hidden; }
+  #editor .mode-switch button { min-height: 44px; padding: 0 22px; border: 0; background: #fff; font: 800 1rem var(--sans); cursor: pointer; color: var(--ink); }
+  #editor .mode-switch button[aria-pressed="true"] { background: var(--select); color: #fff; }
+  .lib-steps { margin: 0 0 14px; padding-left: 22px; }
+  .lib-steps li { margin-bottom: 8px; }
+  .a-teacher .lib-n { margin-left: 4px; }
+  #libActs { margin-bottom: 4px; }
+  .a-pupil-link { margin-top: 14px; padding: 14px 16px; border: 2px solid color-mix(in srgb, var(--select) 45%, var(--line-a)); border-radius: 14px; background: var(--select-bg); }
+  .a-pupil-h { margin: 0 0 8px; font: 900 1rem/1.2 var(--sans); color: var(--select-text); }
+  .a-lib-contents { margin-top: 14px; padding: 14px 16px; border: 2px solid var(--line-a); border-radius: 14px; background: #fff; }
+  .a-lib-contents-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .a-lib-contents-head .a-pupil-h { margin: 0; color: var(--ink); }
+  .a-lib-group { margin-top: 10px; padding-left: 10px; border-left: 4px solid var(--kc, var(--line-strong)); }
+  .a-lib-group h5 { margin: 0 0 4px; font: 800 .82rem/1.2 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--kc, var(--ink)) 70%, var(--ink)); }
+  .a-lib-group ul { margin: 0; padding: 0; list-style: none; }
+  .a-lib-group li { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: .92rem; }
+  .a-lib-group li + li { border-top: 1px solid var(--line-a); }
+  .a-lib-num { min-width: 2.6em; font-weight: 800; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .a-lib-row-name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .a-lib-group a { font-weight: 800; font-size: .85rem; color: var(--select-text); }
+  /* Check every link: the report */
+  .lib-report:empty { display: none; }
+  .lib-report { margin-top: 14px; }
+  .lib-report .status { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; font-weight: 700; background: var(--card-2); }
+  .lib-report .status.ok { background: #eaf6ef; color: var(--ok); }
+  .lib-report .status.err { background: #fdecea; color: var(--danger); }
+  .lib-report .status.note { background: var(--warn-bg); color: var(--note); }
+  .lib-table-wrap { max-height: 360px; overflow: auto; border: 2px solid var(--line-a); border-radius: 12px; }
+  .lib-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .lib-table th { position: sticky; top: 0; background: var(--card-2); text-align: left; padding: 8px; font-weight: 900; }
+  .lib-table td { padding: 8px; border-top: 1px solid var(--line-a); vertical-align: top; }
+  .lib-table a { color: var(--select-text); font-weight: 800; }
+  .lr-ok td:last-child b { color: var(--ok); } .lr-warn td:last-child b { color: var(--note); }
+  .lr-bad td:last-child b { color: var(--danger); } .lr-unknown td:last-child b { color: var(--ink-soft); }
+  .lr-bad { background: #fdf3f2; } .lr-warn { background: #fffaf0; }
+
+  /* fold-outs */
+  #editor .disc { border: 2px solid var(--line-a); border-radius: 14px; background: #fff; }
+  #editor .disc > summary { list-style: none; display: grid; gap: 2px; padding: 12px 40px 12px 16px; cursor: pointer; position: relative; }
+  #editor .disc > summary::-webkit-details-marker { display: none; }
+  #editor .disc > summary::after { content: ''; position: absolute; right: 16px; top: 50%; width: 9px; height: 9px; border-right: 3px solid var(--ink-soft);
+    border-bottom: 3px solid var(--ink-soft); transform: translateY(-70%) rotate(45deg); transition: transform .15s; }
+  #editor .disc[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
+  .disc-t { font-weight: 900; }
+  .disc-sub { font-size: .85rem; color: var(--ink-soft); font-weight: 600; }
+  .disc-body { padding: 0 16px 14px; }
+
+  /* try it */
+  .a-tryit { width: min(1200px, calc(100vw - 32px)); background: #1c2430; color: #f3f6fa; }
+  .a-tryit .a-dlg-head h2 { color: #fff; }
+  .a-tryit .a-close { background: #2e3a4b; color: #fff; }
+  .a-try-body { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 36px; align-items: center; padding: 8px 32px 28px; }
+  .a-try-side { display: flex; flex-direction: column; gap: 16px; }
+  .a-try-end { align-items: stretch; }
+  .a-try-tip { display: flex; align-items: center; gap: 12px; font-size: 1.05rem; font-weight: 800; }
+  .a-tip-ico { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 16px; background: #263142; color: #9cc3f5; }
+  .a-tip-ico svg { width: 28px; height: 28px; }
+  .a-try-small { margin: 0; color: #b8c4d4; font-size: .92rem; }
+  .a-try-poster { display: flex; justify-content: center; padding: 14px; border-radius: 18px; background: #fff; }
+  .a-try-poster canvas { display: block; max-width: min(46vw, 560px); max-height: calc(100vh - 220px); width: auto; height: auto; }
+  .a-tryit .a-ghost-btn { background: #263142; border-color: #3a4558; color: #fff; }
+  .a-tryit .a-ghost-btn:hover { background: #2e3a4b; }
+
+  /* share */
+  .a-share-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; padding: 8px 28px 28px; }
+  .a-share-pic { display: flex; justify-content: center; padding: 18px; border: 2px solid var(--line-a); border-radius: 20px; background: #fff; }
+  .a-share-pic canvas { display: block; max-width: 100%; max-height: calc(100vh - 200px); width: auto; height: auto; box-shadow: 0 4px 16px rgba(20, 30, 50, .2); }
+  .a-share-do { display: flex; flex-direction: column; gap: 14px; }
+  #editor .a-big { min-height: 72px; font-size: 1.4rem; border-radius: 18px; border: 0; background: var(--brass); color: #fff; box-shadow: 0 4px 0 #8a2e08; gap: 12px; }
+  #editor .a-big:hover { background: var(--brass-hover); }
+  #editor .a-big svg { width: 28px; height: 28px; }
+  .a-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #editor .a-mid { min-height: 58px; font-size: 1.05rem; background: #fff; }
+  .a-keep { margin: 0; padding: 14px 16px; border: 2px solid #f0d48a; border-radius: 16px; background: #fff7e0; font-size: .95rem; line-height: 1.45; }
+  #editor .a-share-do .note-box { margin: 0; }
+  #editor .choice label { border-color: var(--line-a); border-radius: 12px; }
+  #editor .choice label:has(input:checked) { border-color: var(--select); background: var(--select-bg); }
+
+  @media (max-width: 860px) {
+    .a-poster-grid, .a-share-body { grid-template-columns: minmax(0, 1fr); }
+    .a-try-body { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .a-try-poster canvas { max-width: 80vw; }
+  }
+  @media (prefers-reduced-motion: reduce) { .add-kind:hover, .add-kind:active { transform: none; } }
 </style>
 </head>
 <body class="booting">
@@ -497,22 +795,43 @@ const boot = (() => {
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
     <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.5L5 15a2 2 0 0 1 3.4-2L9 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
 
 <div id="editor" hidden>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="Poster AR home"><svg><use href="#i-frame"/></svg><b>Poster AR</b></a>
-    <div class="mode-switch" role="group" aria-label="How many options to show">
-      <button type="button" data-mode="simple" aria-pressed="true">Simple</button><button type="button" data-mode="adv" aria-pressed="false">Advanced</button>
+  <!--
+    The editor, "style A" (7 Dec, the same layout as the AR Panorama tour maker): a workplane like Tinkercad.
+    The poster in the middle, tiles to add things on the right, and the chosen thing's settings in the same panel
+    (with Done at the top). The poster picture, settings (and the teacher's class link library), trying it and
+    sharing it open as big panels (<dialog>s) over the top. See "Style A" in the script.
+  -->
+  <header class="a-top">
+    <a class="a-logo" href="#" aria-label="Poster AR: start again"><svg aria-hidden="true"><use href="#i-frame"/></svg></a>
+    <span class="a-brand">Poster AR</span>
+    <div class="a-tools" role="group" aria-label="Poster">
+      <button type="button" class="a-tool" id="aPosterBtn" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-i"/></svg>Poster</button>
+      <button type="button" class="a-tool" id="aSettingsBtn" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
+      <a class="a-tool" href="#scan"><svg aria-hidden="true"><use href="#i-scan"/></svg>Scan</a>
     </div>
-    <span class="spacer"></span>
-    <a class="btn ghost" href="#scan">Scan<span class="long">&nbsp;a poster</span></a>
-    <a class="btn primary" id="testLink" href="#"><svg><use href="#i-phone"/></svg>Try it<span class="long">&nbsp;in the viewer</span></a>
+    <span class="a-grow"></span>
+    <button type="button" class="a-btn a-try" id="aTryBtn" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#i-play"/></svg>Try it</button>
+    <button type="button" class="a-btn a-share" id="aShareBtn" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-share"/></svg>Share</button>
   </header>
 
-  <div class="workspace">
-    <section class="stage-wrap" aria-label="Poster">
+  <div class="a-work">
+    <!-- ============ The poster (the workplane) ============ -->
+    <section class="stage-wrap a-stage" aria-labelledby="aStageH">
+      <div class="a-pv-head">
+        <h2 id="aStageH" class="sr-only">Your poster</h2>
+        <p class="a-hint" id="aHint">Add your poster picture, or press a tile to add something.</p>
+      </div>
       <div id="preview"><div id="pvLayer"><canvas id="pvPoster"></canvas></div><div id="pvLayer3d"></div><canvas id="pvStand" hidden aria-hidden="true"></canvas>
         <div id="pv3dHandles" hidden>
           <span class="h-stem"></span>
@@ -529,7 +848,14 @@ const boot = (() => {
           <button class="btn" type="button" data-cam="side">Side</button>
           <small id="pv3dMsg">Drag empty space to look around. Drag a thing to move it.</small>
         </div></div>
-      <div class="stage-chip" id="posterChip" hidden>Drag to move your poster image <button class="btn" id="posterDone">Done</button></div>
+      <button type="button" class="a-btn a-primary a-pick-poster" id="aPickPoster"><svg aria-hidden="true"><use href="#i-up"/></svg>Add your poster picture</button>
+      <div class="stage-chip" id="posterChip" hidden>
+        <span>Drag to move your picture</span>
+        <label class="chip-size">Size <input type="range" id="posterScale" min="0.3" max="3" step="0.01" value="1"></label>
+        <button type="button" class="btn small" id="fillBtn">Fill frame</button>
+        <button type="button" class="btn small" id="fitBtn">Show all</button>
+        <button type="button" class="btn small primary" id="posterDone">Done</button>
+      </div>
       <div class="stage-tools" role="group" aria-label="Zoom">
         <button class="btn" id="zoomOut" aria-label="Zoom out">−</button>
         <button class="btn" id="zoomFit">Fit</button>
@@ -538,94 +864,188 @@ const boot = (() => {
       </div>
     </section>
 
-    <aside class="panel">
-      <!-- Teacher setup: the class link library (see "Class link library" in the script) -->
-      <details class="step lib-step" id="stepLib">
-        <summary><span class="num"><svg width="18" height="18"><use href="#i-lib"/></svg></span><h2>Class link library <small class="lib-n" id="libCount"></small></h2><svg class="chev" width="22" height="22"><use href="#i-chev"/></svg></summary>
-        <div class="body">
-          <p class="hint">For teachers: put a class's videos, sounds, pictures, 3D models, links and longer text in a <b>Google Sheet</b> once, then pupils choose from it instead of pasting long links. The QR code only holds short numbers like <b>#3</b>, and fixing something in the sheet fixes every poster that uses it, even printed ones.</p>
-          <ol class="lib-steps">
-            <li>Make a Google Sheet with four columns, in this order: <b>Number | Type | Name | Link or text</b>. <button type="button" class="btn small" id="libHeading"><svg><use href="#i-copy"/></svg>Copy the heading row</button> <small class="hint" id="libHeadingOut" aria-live="polite"></small></li>
-            <li>One thing per row. <b>Type</b> is <b>image</b>, <b>video</b>, <b>sound</b>, <b>3D</b>, <b>link</b>, <b>document</b> or <b>text</b>. For <b>text</b>, type the words in the last column (as long as you like). Any link that works elsewhere here works in the sheet, including Google Drive, OneDrive, YouTube and files in this site's <b>resources</b> folder.</li>
-            <li>Share it as <b>Anyone with the link → Viewer</b> and paste its address below.</li>
-          </ol>
-          <label class="field"><span>Google Sheet link</span><input id="inLib" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" aria-describedby="libStatus"></label>
-          <p class="note-box" id="libStatus" role="status" aria-live="polite" hidden></p>
-          <div class="row" id="libActs" hidden>
-            <button type="button" class="btn primary" id="libPupil"><svg><use href="#i-copy"/></svg>Copy a link for pupils</button>
-            <button type="button" class="btn" id="libReload">Reload the sheet</button>
-            <a class="btn" id="libOpen" target="_blank" rel="noopener">Open the sheet</a>
-            <button type="button" class="btn ghost danger" id="libRemove">Stop using it</button>
-          </div>
-          <p class="hint" style="margin:10px 0 0">Each sheet is one set: make another sheet (or another tab, shared with its own link) for another topic or class. A CSV file works too, such as <b>resources/links/example.csv</b>.</p>
-        </div>
-      </details>
+    <!-- ============ Right: add things, then change the chosen one ============ -->
+    <aside class="a-side" id="aSide" aria-label="Things on your poster">
+      <div class="a-editing-bar" id="aEditingBar" hidden>
+        <button type="button" class="a-back" id="aBack"><svg aria-hidden="true"><use href="#i-back"/></svg>Done</button>
+      </div>
+      <div id="inspector" class="inspector" hidden></div>
 
-      <details class="step" id="stepPoster" open>
-        <summary><span class="num">1</span><h2>Poster</h2><svg class="chev" width="22" height="22"><use href="#i-chev"/></svg></summary>
-        <div class="body">
-          <div class="field"><span>Poster shape</span>
-            <div class="seg" id="shapePick" role="radiogroup" aria-label="Poster shape"></div>
-          </div>
-          <p class="hint" id="layoutNote" hidden></p>
-          <label class="upload" id="dropZone">
-            <svg><use href="#i-up"/></svg>
-            <b id="uploadLabel">Choose your poster image</b>
-            <small class="hint" style="margin:0">or drop it here. It stays on this computer.</small>
-            <input type="file" id="posterFile" accept="image/*">
-          </label>
-          <div id="posterCtl" hidden>
-            <div class="row" style="margin-bottom:10px">
-              <button class="btn" id="movePoster" aria-pressed="false"><svg><use href="#i-move"/></svg>Move image</button>
-              <button class="btn" id="fillBtn">Fill frame</button>
-              <button class="btn" id="fitBtn">Show all</button>
-            </div>
-            <label class="field"><span>Image size</span><input type="range" id="posterScale" min="0.3" max="3" step="0.01" value="1"></label>
-            <button class="btn ghost danger" id="removePoster">Remove image</button>
-          </div>
-          <p class="hint">Keep the bottom-left corner clear. The QR code goes there, and the black frame is what the camera follows.</p>
+      <div class="a-adding">
+        <h2 class="a-h" id="aAddH">Add to your poster</h2>
+        <div class="a-tabs" role="tablist" aria-label="What to add" id="aTabs" hidden>
+          <button type="button" role="tab" id="aTabOwn" aria-selected="true" aria-controls="aPaneOwn">Make your own</button>
+          <button type="button" role="tab" id="aTabLib" aria-selected="false" aria-controls="aPaneLib" tabindex="-1">Class library</button>
         </div>
-      </details>
+        <div id="aPaneOwn" role="tabpanel" aria-labelledby="aAddH">
+          <div class="add-kinds" id="palette" role="group" aria-labelledby="aAddH"></div>
+          <p class="help a-add-help">It appears in the middle of your poster. Drag it into place, and pull its corners to resize it.</p>
+        </div>
+        <div id="aPaneLib" role="tabpanel" aria-labelledby="aTabLib" hidden>
+          <div class="a-lib-filters" id="libFilters" role="group" aria-label="Show only"></div>
+          <input type="search" id="libFilter" placeholder="Find…" aria-label="Find in the class link library" hidden>
+          <div class="a-lib-list" id="libList"></div>
+          <p class="help">Click one to add it to your poster. Your teacher chose these.</p>
+        </div>
+      </div>
 
-      <details class="step" id="stepAdd" open>
-        <summary><span class="num">2</span><h2>Add to your poster</h2><svg class="chev" width="22" height="22"><use href="#i-chev"/></svg></summary>
-        <div class="body">
-          <div id="inspector" class="inspector" hidden></div>
-          <div class="lib-pick" id="libPick" hidden>
-            <div class="lib-pick-head"><b>From the class link library</b><button type="button" class="btn small ghost" id="libPickClose">Close</button></div>
-            <input type="search" id="libFilter" placeholder="Find…" aria-label="Find in the class link library">
-            <ul id="libList" class="lib-list"></ul>
-          </div>
-          <div class="palette" id="palette"></div>
-          <p class="layers-head" id="layersHead" hidden>Layers, top first. Drag ⠿ to change which is in front.</p>
-          <ul class="layers" id="list"></ul>
-          <p class="hint" id="layersEmpty">Pick something above. It appears on your poster, ready to drag, resize and fill in.</p>
-          <button class="btn ghost" id="sampleBtn">Load an example</button>
-        </div>
-      </details>
-
-      <details class="step" id="stepShare" open>
-        <summary><span class="num">3</span><h2>Share and print</h2><svg class="chev" width="22" height="22"><use href="#i-chev"/></svg></summary>
-        <div class="body">
-          <div class="field"><span>Scene link</span>
-            <div class="linkbox"><input type="text" id="longLink" readonly aria-label="Scene link"><button class="btn" id="copyBtn"><svg><use href="#i-copy"/></svg>Copy</button></div>
-            <small><span id="linkLen">0</span> characters. Everything you added lives in this link.<span id="libLinkNote" hidden> Things from the class link library are short numbers in it, so keep the sheet shared.</span></small>
-          </div>
-          <div class="choice" role="radiogroup" aria-label="What the QR code opens">
-            <label><input type="radio" name="qrsrc" value="long" checked><span><b>The scene link</b><small>Simplest. The QR code changes when you edit, so reprint after changes.</small></span></label>
-            <label><input type="radio" name="qrsrc" value="own"><span><b>My own link</b><small>For example a Google Slide with the scene link on it. Print once, then just update the Slide.</small></span></label>
-          </div>
-          <label class="field" id="ownWrap" hidden><span>Your link</span><input id="ownLink" type="url" placeholder="https://docs.google.com/presentation/…"></label>
-          <p class="note-box" id="qrInfo"></p>
-          <div class="row" style="margin-bottom:10px">
-            <button class="btn primary" id="dlPoster"><svg><use href="#i-dl"/></svg>Download poster</button>
-            <button class="btn" id="dlFrame"><svg><use href="#i-dl"/></svg>Frame only</button>
-          </div>
-          <p class="hint">Print at actual size (turn off "fit to page") and keep the white edge around the frame. "Frame only" has a see-through middle for laying over a Canva design of the same shape.</p>
-        </div>
-      </details>
+      <div class="a-inposter">
+        <h2 class="a-h a-h-small" id="aListH">On your poster <span id="aCount"></span></h2>
+        <p class="help" id="layersHead" hidden>Top first. Drag ⠿ to change which is in front.</p>
+        <ul class="layers" id="list" aria-labelledby="aListH"></ul>
+        <p class="help" id="layersEmpty">Nothing yet. Choose a tile above.</p>
+      </div>
     </aside>
   </div>
+
+  <!-- ============ The poster picture and shape ============ -->
+  <dialog class="a-dialog a-posterdlg" id="aPoster" aria-labelledby="aPosterH">
+    <div class="a-dlg-head">
+      <h2 id="aPosterH">Your poster</h2>
+      <p>Choose its shape and the picture people will point their phones at.</p>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-dlg-body a-poster-grid">
+      <section class="a-card" aria-labelledby="aShapeH">
+        <h3 id="aShapeH" class="a-card-h">Shape</h3>
+        <div class="seg" id="shapePick" role="radiogroup" aria-label="Poster shape"></div>
+        <p class="hint" id="layoutNote" hidden></p>
+        <div class="a-frame-explain"><svg aria-hidden="true"><use href="#i-frame"/></svg><p>Your poster gets a thick black frame with the QR code in the bottom-left corner. The camera follows the frame, so keep that corner of your picture clear.</p></div>
+      </section>
+      <section class="a-card" aria-labelledby="aPicH">
+        <h3 id="aPicH" class="a-card-h">Picture</h3>
+        <label class="upload" id="dropZone">
+          <svg aria-hidden="true"><use href="#i-up"/></svg>
+          <b id="uploadLabel">Choose your poster picture</b>
+          <small class="hint" style="margin:0">or drop it here. It stays on this computer.</small>
+          <input type="file" id="posterFile" accept="image/*">
+        </label>
+        <div id="posterCtl" hidden>
+          <div class="row">
+            <button type="button" class="btn" id="movePoster" aria-pressed="false"><svg aria-hidden="true"><use href="#i-move"/></svg>Move and resize it</button>
+            <button type="button" class="btn ghost danger" id="removePoster">Remove picture</button>
+          </div>
+        </div>
+        <p class="hint" style="margin:12px 0 0">No picture yet? You can add things first, or download <b>Frame only</b> (in Share) to lay over a Canva design of the same shape.</p>
+      </section>
+    </div>
+    <div class="a-dlg-foot">
+      <button type="button" class="a-btn a-ghost-btn" id="sampleBtn">Load an example</button>
+      <span class="a-grow"></span>
+      <button type="button" class="a-btn a-primary" data-close>Start making →</button>
+    </div>
+  </dialog>
+
+  <!-- ============ Settings (and the teacher's class link library) ============ -->
+  <dialog class="a-dialog a-settings" id="aSettings" aria-labelledby="aSettingsH">
+    <div class="a-dlg-head">
+      <h2 id="aSettingsH">Settings</h2>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-dlg-body a-settings-body">
+      <section class="a-card" aria-labelledby="aOptsH">
+        <h3 id="aOptsH" class="a-card-h">How many options to show</h3>
+        <div class="mode-switch" role="group" aria-label="How many options to show">
+          <button type="button" data-mode="simple" aria-pressed="true">Simple</button><button type="button" data-mode="adv" aria-pressed="false">Advanced</button>
+        </div>
+        <p class="hint" style="margin:10px 0 0"><b>Advanced</b> adds exact sizes, positions and angles to each thing's settings. This computer remembers your choice.</p>
+      </section>
+
+      <section class="a-card a-teacher" aria-labelledby="aTeacherH">
+        <h3 id="aTeacherH" class="a-card-h"><span class="a-badge" aria-hidden="true"><svg><use href="#i-lib"/></svg></span>For teachers: class link library <small class="lib-n" id="libCount"></small></h3>
+        <p class="hint">Put a class's videos, sounds, pictures, 3D models, links and longer text in a <b>Google Sheet</b> once, then pupils choose from it instead of pasting long links. The QR code only holds short numbers like <b>#3</b>, and fixing something in the sheet fixes every poster that uses it, even printed ones.</p>
+        <ol class="lib-steps">
+          <li>Make a Google Sheet with four columns, in this order: <b>Number | Type | Name | Link or text</b>. <button type="button" class="btn small" id="libHeading"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy the heading row</button> <small class="hint" id="libHeadingOut" aria-live="polite"></small></li>
+          <li>One thing per row. <b>Type</b> is <b>image</b>, <b>video</b>, <b>sound</b>, <b>3D</b>, <b>link</b>, <b>document</b> or <b>text</b>. For <b>text</b>, type the words in the last column (as long as you like). Any link that works elsewhere here works in the sheet, including Google Drive, OneDrive, YouTube and files in this site's <b>resources</b> folder.</li>
+          <li>Share it as <b>Anyone with the link → Viewer</b> and paste its address below.</li>
+        </ol>
+        <label class="field"><span>Google Sheet link</span><input id="inLib" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" aria-describedby="libStatus"></label>
+        <p class="note-box" id="libStatus" role="status" aria-live="polite" hidden></p>
+        <div class="row" id="libActs" hidden>
+          <button type="button" class="btn small" id="libCheck">Check every link</button>
+          <button type="button" class="btn small ghost" id="libReload">Reload the sheet</button>
+          <a class="btn small ghost" id="libOpen" target="_blank" rel="noopener">Open the sheet</a>
+          <button type="button" class="btn small ghost danger" id="libRemove">Stop using it</button>
+        </div>
+        <div class="a-lib-contents" id="libContents" hidden>
+          <div class="a-lib-contents-head">
+            <h4 class="a-pupil-h">What’s in it</h4>
+            <button type="button" class="btn small" id="libMake">Make a poster with it</button>
+          </div>
+          <div id="libGroups"></div>
+        </div>
+        <div class="a-pupil-link" id="libPupilBox" hidden>
+          <h4 class="a-pupil-h">The link for your pupils</h4>
+          <p class="hint" style="margin:0 0 10px">Pupils who open it get a <b>Class library</b> tab beside the tiles, with your sheet's things as buttons, and <b>Choose from the class link library</b> on each thing. Changes to the sheet reach them within a minute, without reloading.</p>
+          <button type="button" class="btn small primary" id="libPupil"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy the link for pupils</button>
+        </div>
+        <div class="lib-report" id="libReport" aria-live="polite"></div>
+        <p class="hint" style="margin:12px 0 0">Each sheet is one set: make another sheet (or another tab, shared with its own link) for another topic or class. A CSV file works too, such as <b>resources/links/example.csv</b>.</p>
+      </section>
+    </div>
+    <div class="a-dlg-foot">
+      <button type="button" class="a-btn a-primary" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <!-- ============ Try it: the real poster on the screen, to scan with a phone ============ -->
+  <dialog class="a-dialog a-tryit" id="aTry" aria-labelledby="aTryH">
+    <div class="a-dlg-head">
+      <h2 id="aTryH"><span class="a-badge a-green" aria-hidden="true"><svg><use href="#i-play"/></svg></span>Try your poster</h2>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-try-body">
+      <div class="a-try-side">
+        <div class="a-try-tip"><span class="a-tip-ico" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>Open your phone's camera and scan the QR code on this screen.</div>
+        <div class="a-try-tip"><span class="a-tip-ico" aria-hidden="true"><svg><use href="#i-frame"/></svg></span>Then point the phone at the poster. It works on the screen, just like on paper.</div>
+        <div class="a-try-tip"><span class="a-tip-ico" aria-hidden="true"><svg><use href="#i-hand"/></svg></span>Tap things to play them. Is everything easy to read?</div>
+        <p class="a-try-small">Turn the screen's brightness up, and zoom the page out if the poster doesn't fit.</p>
+      </div>
+      <div class="a-try-poster"><canvas id="aTryCanvas" role="img" aria-label="Your poster with its QR code"></canvas></div>
+      <div class="a-try-side a-try-end">
+        <a class="a-btn a-ghost-btn" id="testLink" href="#" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-phone"/></svg>Open the viewer in a new tab ↗</a>
+        <button type="button" class="a-btn a-ghost-btn" data-close>← Back to making</button>
+        <button type="button" class="a-btn a-share" id="aTryShare">It’s ready: Share it →</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ============ Share and print ============ -->
+  <dialog class="a-dialog a-sharing" id="aShare" aria-labelledby="aShareH">
+    <div class="a-dlg-head">
+      <h2 id="aShareH">Share and print</h2>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-share-body">
+      <div class="a-share-pic"><canvas id="aShareCanvas" role="img" aria-label="Your poster, ready to print"></canvas></div>
+      <div class="a-share-do">
+        <button type="button" class="btn a-big" id="dlPoster"><svg aria-hidden="true"><use href="#i-dl"/></svg>Download poster</button>
+        <div class="a-two">
+          <button type="button" class="btn a-mid" id="dlFrame"><svg aria-hidden="true"><use href="#i-dl"/></svg>Frame only</button>
+          <button type="button" class="btn a-mid" id="copyBtn"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy link</button>
+        </div>
+        <p class="a-keep">Print at actual size (turn off "fit to page") and keep the white edge around the frame. <b>Frame only</b> has a see-through middle for laying over a Canva design of the same shape. <b>Want to change it later?</b> Keep the link: open it on a phone and press <b>Edit</b>.</p>
+        <p class="note-box" id="qrInfo"></p>
+        <details class="disc">
+          <summary><span class="disc-t">What the QR code opens</span><span class="disc-sub">The scene link, or your own link (a Google Slide, say)</span></summary>
+          <div class="disc-body">
+            <div class="choice" role="radiogroup" aria-label="What the QR code opens">
+              <label><input type="radio" name="qrsrc" value="long" checked><span><b>The scene link</b><small>Simplest. The QR code changes when you edit, so reprint after changes.</small></span></label>
+              <label><input type="radio" name="qrsrc" value="own"><span><b>My own link</b><small>For example a Google Slide with the scene link on it. Print once, then just update the Slide.</small></span></label>
+            </div>
+            <label class="field" id="ownWrap" hidden><span>Your link</span><input id="ownLink" type="url" placeholder="https://docs.google.com/presentation/…"></label>
+          </div>
+        </details>
+        <details class="disc">
+          <summary><span class="disc-t">Show the link</span><span class="disc-sub">Everything you added lives in it</span></summary>
+          <div class="disc-body">
+            <div class="linkbox"><input type="text" id="longLink" readonly aria-label="Scene link"></div>
+            <small class="hint"><span id="linkLen">0</span> characters.<span id="libLinkNote" hidden> Things from the class link library are short numbers in it, so keep the sheet shared.</span></small>
+          </div>
+        </details>
+      </div>
+    </div>
+  </dialog>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -713,6 +1133,14 @@ const boot = (() => {
      small and fixing the sheet fixes printed posters. The viewer looks the numbers up before showing the
      poster (keeping a copy of the sheet on the phone for when it can't be reached). Same sheet layout as
      the AR Panorama tool, plus a "text" type. Editor links: #lib=<sheet> opens the editor with it set.
+     Since 7 Dec (as in AR Panorama): a Class library tab of names, What's in it, Check every link, a live
+     re-read every 30 s, and every link carries the library once the editor has one.
+   - Builds itself (7 Dec, from AR Panorama / the OBJ Exploder): a Tinkercad OBJ zip stands on the poster and its
+     shapes fly into place (see 35-builds; carried in the item's 3D object as k).
+   - Editor layout, "style A" (7 Dec, the same as the AR Panorama tour maker): a top bar (Poster, Settings,
+     Scan, Try it, Share), the poster as a workplane in the middle, and a side panel with big coloured tiles
+     (Words, Picture, Video, Sound, 3D model, Button) that turns into the chosen thing's settings, with Done.
+     Poster, Settings, Try it and Share are <dialog>s. Video works out its kind from the link (videoKind).
 
    SOURCE: this file is built from the parts in src/ by build.py (edit the parts, then build).
 
@@ -789,7 +1217,7 @@ function geo(i = shapeIdx) {
 // name: short name (lists, headings); sub: one line on the "Add" tiles saying what it is for.
 // The order here is the order of the "Add" tiles.
 const TYPES = {
-  t: { name: 'Text', sub: 'Words, a caption or a label', w: 0.5, h: 0.14, text: 'area', keep: false, opts: ['look'] },
+  t: { name: 'Words', sub: 'Words, a caption or a label', w: 0.5, h: 0.14, text: 'area', keep: false, opts: ['look'] },
   b: { name: 'Button', sub: 'A tappable button that opens a web page or plays a sound', w: 0.24, h: 0.06, text: true, url: 'Opens this link (optional)', keep: false, opts: ['btn'] },
   // Text links are no longer offered (a button does the same); older links still show them.
   l: { name: 'Text link', sub: 'Underlined words that open a web page', w: 0.4, h: 0.045, text: true, url: 'Link address', keep: false, hidden: true },
@@ -916,14 +1344,18 @@ function packOne(e, useLib) {
 function withSpace(e, a) {
   const x = {};
   if (e.z) x.z = k3(e.z); if (e.a) x.a = Math.round(e.a); if (e.b) x.b = Math.round(e.b);
+  if (e.t === 'm' && e.build) x.k = encodeBuild(e.build);   // Builds itself (Tinkercad zips): see 35-builds
   return Object.keys(x).length ? [...a, x] : a;
 }
-// keepLib: carry the library even when nothing uses it yet (the editor's own address).
+// Once the editor has a class link library, every link carries it (7 Dec, as in the AR Panorama tool), even
+// before anything uses it: a pupil who comes back to their poster (the viewer's Edit button) still has it.
+// The viewer only reads the sheet when something on the poster uses it, so it costs nothing else.
+// (keepLib is no longer needed: kept so older calls still work.)
 async function pack(sc, keepLib) {
   const useLib = !!libValue && sc.some(e => e.ref);
   const arr = sc.map(e => withSpace(e, packOne(e, useLib)));
   const head = [CUT[layout] ? Math.max(3, layout) : LAYOUT_NOW, shapeIdx, arr];
-  if (libValue && (useLib || keepLib)) head.push(libValue);
+  if (libValue) head.push(libValue);
   const bytes = new TextEncoder().encode(JSON.stringify(head));
   if ('CompressionStream' in window) {
     try { return 'z' + toB64url(await streamBytes(bytes, new CompressionStream('deflate-raw'))); } catch (e) {}
@@ -944,6 +1376,7 @@ async function unpack(str) {
     if (last && typeof last === 'object' && !Array.isArray(last)) {   // position in 3D
       rest = rest.slice(0, -1);
       if (last.z) e.z = last.z / 1000; if (last.a) e.a = +last.a || 0; if (last.b) e.b = +last.b || 0;
+      if (last.k && /^m(@|$)/.test(e.t)) e.build = decodeBuild(last.k);
     }
     if (rest === null) { e = { t: a[0], x: a[1] / 1000, y: a[2] / 1000, s: a[3] / 1000 }; rest = a.slice(4); }
     if (typeof e.t === 'string' && e.t.includes('@')) { const [t, r] = e.t.split('@'); e.t = t; e.r = +r || 0; }
@@ -1195,6 +1628,7 @@ function makeEl(e, live) {
   } else if (e.t === 'm') {
     const stand = !!(e.f & STAND);
     if (!e.url) el = placeholder('3D model: add its address');
+    else if (isZipModel(e) && !live) el = placeholder(e.build ? 'Tinkercad model: builds itself' : 'Tinkercad model');   // <model-viewer> can't open zips: see it in the 3D view
     else if (stand && live) {
       // Stands up on the poster: drawn in 3D over the camera picture (see 32-stand3d). Here: just its
       // footprint, which can be tapped to explore the model full-screen.
@@ -1221,7 +1655,7 @@ function makeEl(e, live) {
     if (e.url) {
       const badge = document.createElement('div');
       badge.className = 'm-badge'; badge.style.fontSize = Math.max(10, Math.min(H * 0.07, W * 0.06)) + 'px';
-      badge.innerHTML = '<svg aria-hidden="true"><use href="#i-m"/></svg>' + (live ? 'Tap to explore' : stand ? '3D · stands up' : '3D');
+      badge.innerHTML = '<svg aria-hidden="true"><use href="#i-m"/></svg>' + (live ? (isZipModel(e) ? (e.build ? 'Tap to build it again' : '3D') : 'Tap to explore') : stand ? '3D · stands up' : '3D');
       after.push(() => wrap.appendChild(badge));
       if (live) { wrap.classList.add('tappable'); wrap.onclick = ev => { ev.stopPropagation(); openModelSheet(e); }; }
     }
@@ -1331,6 +1765,8 @@ function makeEl(e, live) {
 
 // Full-screen 3D: drag to turn, pinch to zoom, two fingers to move.
 function openModelSheet(e) {
+  // A Tinkercad zip can't be opened full-screen (<model-viewer> reads glTF only): a tap builds it again instead.
+  if (isZipModel(e)) { if (typeof viewStage !== 'undefined' && viewStage) viewStage.replay(e); return; }
   let sh = $('#modelSheet');
   if (!sh) {
     sh = document.createElement('div'); sh.id = 'modelSheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', '3D model');
@@ -1660,6 +2096,12 @@ const Library = (() => {
   }
   const refFor = en => '#' + (en.num || en.name);
   const title = en => (en.num ? en.num + '. ' : '') + (en.name || (en.type === 'text' ? en.link.split('\n')[0].slice(0, 40) : en.link));
+  // What pupils see in the editor: just the name (the number only when two rows share a name, or there's no name)
+  const label = (en, entries) => {
+    if (!en.name) return title(en);
+    const twin = entries && entries.some(o => o !== en && norm(o.name) === norm(en.name));
+    return twin && en.num ? en.name + ' (#' + en.num + ')' : en.name;
+  };
   /** Fill in items' addresses (or text) from their references. Returns the references that weren't found. */
   function resolve(els, entries) {
     const missing = [];
@@ -1673,7 +2115,7 @@ const Library = (() => {
     }
     return missing;
   }
-  return { TYPE_LIST, HEADING, idFrom, sheetUrl, entriesFrom, load, find, refFor, title, resolve, itemFor };
+  return { TYPE_LIST, HEADING, idFrom, sheetUrl, entriesFrom, load, find, refFor, title, label, resolve, itemFor, guessItem };
 })();
 // The editor's library: { value, entries, fromCopy } once loaded, and the value being used.
 let lib = null, libValue = '';
@@ -1732,9 +2174,239 @@ const fileSrc = u => { const id = /drive\.google\.com|docs\.google\.com/i.test(u
 // How the model itself is turned: [turn, tip forward, tip sideways] in degrees -> "roll pitch yaw".
 const orientOf = e => { const q = e.q || [0, 0, 0]; return `${q[2]}deg ${q[1]}deg ${q[0]}deg`; };
 const orbitOf = e => e.o ? `${e.o[0]}deg ${e.o[1]}deg auto` : '0deg 75deg auto';
+/* ---------- Builds itself: Tinkercad OBJ zips (7 Dec, from the AR Panorama tool and Ev's OBJ Exploder) ----------
+   A 3D model made in Tinkercad (Export → .OBJ gives a zip: the .obj with one object per shape, and the .mtl
+   with their colours) can build itself on the poster: each shape flies into place, or the model comes
+   apart, or both. It always stands up on the poster (drawn by the 3D stage, see makeStage), because
+   <model-viewer> can't open a zip.
+   - In the link: the item's 3D object (see withSpace) gets k: "<what><style><order>[f][p][,distance×10][,seconds×10]",
+     e.g. "bkl" or "xtof,15,40". The letters are the same as the AR Panorama tool's, and must never change
+     meaning (printed QR codes depend on them):
+       what: b builds itself · x comes apart · r comes apart, then back together
+       style: m layers + outward · r from the middle · v stacked layers · a along its length · c from the sides ·
+              s spiral · t tumble · k from the sky
+       order: l layer by layer · o one part at a time · a all at once;  f the parts fade · p keeps doing it
+   - In the viewer it starts when the poster is found, plays again when the poster is found again after being
+     lost (or the model is tapped), and keeps going with "Keep doing it". Reduced motion: just how it ends.
+   - In the editor's 3D view it stays together (so it can be placed) until "▶ Try it in the 3D view". */
+const BUILD_STYLES = { m: 'mixed', r: 'radial', v: 'vertical', a: 'along', c: 'across', s: 'spiral', t: 'tumble', k: 'sky' };
+const BUILD_DIRS = { b: 'in', x: 'out', r: 'both' }, BUILD_ORDERS = { l: 'layer', o: 'seq', a: 'all' };
+const BUILD_DEFAULT = { dir: 'in', style: 'sky', order: 'layer', fade: true, repeat: false, dist: 1, secs: 3 };
+const buildKeyOf = (map, v) => Object.keys(map).find(k => map[k] === v);
+function decodeBuild(str) {
+  const m = /^([bxr])([mrvacstk])([loa])([fp]*)(?:,(\d*))?(?:,(\d*))?$/.exec(String(str || '').trim());
+  if (!m) return null;
+  return { dir: BUILD_DIRS[m[1]], style: BUILD_STYLES[m[2]], order: BUILD_ORDERS[m[3]], fade: m[4].includes('f'), repeat: m[4].includes('p'),
+    dist: m[5] ? Math.max(0.2, Math.min(5, +m[5] / 10)) : 1, secs: m[6] ? Math.max(0.5, Math.min(20, +m[6] / 10)) : 3 };
+}
+function encodeBuild(b) {
+  if (!b || !buildKeyOf(BUILD_DIRS, b.dir)) return '';
+  const dist = Math.round((b.dist || 1) * 10), secs = Math.round((b.secs || 3) * 10);
+  return (buildKeyOf(BUILD_DIRS, b.dir) + (buildKeyOf(BUILD_STYLES, b.style) || 'k') + (buildKeyOf(BUILD_ORDERS, b.order) || 'l') +
+    (b.fade ? 'f' : '') + (b.repeat ? 'p' : '') + ',' + (dist !== 10 ? dist : '') + ',' + (secs !== 30 ? secs : '')).replace(/,+$/, '');
+}
+
+// Is this 3D model a Tinkercad OBJ zip? Known from its name (…zip), or once its first bytes have been read
+// (e._zip, set by probeZip in the editor and by the 3D stage when it loads it: Google Drive links have no name).
+const ZIP_NAME = /\.zip([?#]|$)/i, GLTF_NAME = /\.(glb|gltf)([?#]|$)/i;
+const isZipModel = e => !!e && e.t === 'm' && !!e.url && (ZIP_NAME.test(e.url) || e._zip === true);
+const isZipBytes = buf => !!buf && buf.byteLength > 4 && new Uint8Array(buf, 0, 4).join() === '80,75,3,4';
+const zipProbes = new Map();
+function probeZip(url) {
+  if (ZIP_NAME.test(url)) return Promise.resolve(true);
+  if (GLTF_NAME.test(url)) return Promise.resolve(false);
+  if (!zipProbes.has(url)) zipProbes.set(url, fetch(fileSrc(url)).then(r => r.ok ? r.arrayBuffer() : null).then(isZipBytes).catch(() => false));
+  return zipProbes.get(url);
+}
+
+// A small zip reader: files stored or deflated (what Tinkercad and computers make), using the browser's own
+// DecompressionStream, so there's no library to load (Safari 16.4+). Only .obj and .mtl files are kept.
+async function readZip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), out = {};
+  let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65558); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('not a zip');
+  const count = dv.getUint16(e + 10, true);
+  let p = dv.getUint32(e + 16, true);
+  for (let n = 0; n < count && dv.getUint32(p, true) === 0x02014b50; n++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), commentLen = dv.getUint16(p + 32, true);
+    const local = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nameLen));
+    p += 46 + nameLen + extraLen + commentLen;
+    if (!/\.(obj|mtl)$/i.test(name)) continue;
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    const data = u8.subarray(start, start + csize);
+    if (method === 0) out[name] = data;
+    else if (method === 8) out[name] = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  }
+  return out;
+}
+// The zip → a three.js group (Y up, like a glTF scene) with one mesh per Tinkercad shape, coloured from the .mtl,
+// each turning about its own centre. For the animation each part knows its height layer, where it is from the
+// middle, and a spin of its own (the same sums as the OBJ Exploder). Returns null when there's nothing in it.
+async function loadTinkercad(T, buf) {
+  const files = await readZip(buf);
+  const name = ext => Object.keys(files).find(n => n.toLowerCase().endsWith(ext) && !/(^|\/)__MACOSX\//.test(n));
+  if (!name('.obj')) throw new Error('This zip has no 3D model in it. In Tinkercad choose Export → .OBJ, and use the zip it gives you.');
+  const text = f => f ? new TextDecoder().decode(f) : '';
+  const objText = text(files[name('.obj')]), mtlText = text(files[name('.mtl')]);
+  const cols = {};
+  let cur = null;
+  mtlText.split(/\r?\n/).forEach(l => {
+    const p = l.trim().split(/\s+/);
+    if (p[0] === 'newmtl') cur = p[1];
+    else if (p[0] === 'Kd' && cur) cols[cur] = [+p[1], +p[2], +p[3]];
+  });
+  const V = [], objs = [];
+  cur = null;
+  const begin = n => { cur = { name: n, mat: null, tris: [] }; objs.push(cur); };
+  objText.split(/\r?\n/).forEach(l => {
+    const p = l.trim().split(/\s+/);
+    if (p[0] === 'v') V.push([+p[1], +p[2], +p[3]]);
+    else if (p[0] === 'o') begin(p[1] || 'part');
+    else if (p[0] === 'usemtl') { if (!cur) begin('part'); cur.mat = p[1]; }
+    else if (p[0] === 'f') {
+      if (!cur) begin('part');
+      const ix = p.slice(1).map(x => { const i = parseInt(x, 10); return i < 0 ? V.length + i : i - 1; });
+      for (let k = 1; k < ix.length - 1; k++) cur.tris.push(ix[0], ix[k], ix[k + 1]);
+    }
+  });
+  const list = objs.filter(o => o.tris.length).map(o => {
+    const pos = new Float32Array(o.tris.length * 3);
+    o.tris.forEach((vi, j) => { const v = V[vi] || [0, 0, 0]; pos[j * 3] = v[0]; pos[j * 3 + 1] = v[1]; pos[j * 3 + 2] = v[2]; });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    g.computeVertexNormals(); g.computeBoundingBox();
+    return { geo: g, col: cols[o.mat] || [0.75, 0.78, 0.8] };
+  });
+  if (!list.length) throw new Error('This zip has no 3D model in it. In Tinkercad choose Export → .OBJ, and use the zip it gives you.');
+  const all = new T.Box3();
+  list.forEach(p => all.union(p.geo.boundingBox));
+  const C = all.getCenter(new T.Vector3()), S = all.getSize(new T.Vector3()), size = Math.max(S.x, S.y, S.z) || 1;
+  const tol = size * 0.004, levels = [];
+  list.map(p => p.geo.boundingBox.min.z).sort((a, b) => a - b).forEach(b => { if (!levels.length || b - levels[levels.length - 1] > tol) levels.push(b); });
+  const longX = S.x >= S.y, group = new T.Group();
+  group.rotation.x = -Math.PI / 2;                                // Tinkercad is Z-up; three.js is Y-up
+  const parts = list.map((p, i) => {
+    const c = p.geo.boundingBox.getCenter(new T.Vector3());
+    const layer = levels.findIndex(l => Math.abs(l - p.geo.boundingBox.min.z) <= tol);
+    p.geo.translate(-c.x, -c.y, -c.z);
+    const mat = new T.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05, flatShading: true });
+    mat.color.setRGB(p.col[0], p.col[1], p.col[2], T.SRGBColorSpace);   // Tinkercad's colours, as picked
+    const mesh = new T.Mesh(p.geo, mat);
+    mesh.position.copy(c); mesh.castShadow = true;
+    group.add(mesh);
+    const radial = c.clone().sub(C), flat = new T.Vector3(radial.x, radial.y, 0);
+    const r = k => { const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+    return { mesh, mat, c, layer, radial, flat,
+      spinAxis: new T.Vector3(r(1) - 0.5, r(2) - 0.5, r(3) - 0.5).normalize(), spinAmt: (0.6 + r(4)) * Math.PI,
+      along: longX ? new T.Vector3(radial.x, 0, 0) : new T.Vector3(0, radial.y, 0),
+      across: longX ? new T.Vector3(0, radial.y, 0) : new T.Vector3(radial.x, 0, 0) };
+  });
+  const n = levels.length;
+  parts.slice().sort((p, q) => q.layer - p.layer || (q.c.x - p.c.x) || (q.c.y - p.c.y))
+    .forEach((p, k, seq) => { p.seq = seq.length > 1 ? k / (seq.length - 1) : 0; });
+  parts.forEach(p => { p.order = n > 1 ? p.layer / (n - 1) : 0; });
+  const root = new T.Group(); root.add(group);
+  return { scene: root, parts, size };
+}
+
+// ---- the animation (offsets in the model's own Z-up units; t: 0 together, 1 apart; g: a layer's lift)
+const BUILD_HOLD = 0.4, BUILD_PAUSE = 0.8, BUILD_GAP = 1.2;   // seconds: before it starts, between apart and together, between repeats
+const BUILD_REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function buildMoves(T) {
+  const Z = new T.Vector3(0, 0, 1);
+  return {
+    mixed: (p, t, g) => [p.flat.clone().multiplyScalar(t * 0.6).add(new T.Vector3(0, 0, p.layer * g * t))],
+    radial: (p, t) => [p.radial.clone().multiplyScalar(t * 1.1)],
+    vertical: (p, t, g) => [new T.Vector3(0, 0, p.layer * g * t)],
+    along: (p, t) => [p.along.clone().multiplyScalar(t * 1.2)],
+    across: (p, t, g, size) => [p.across.clone().multiplyScalar(t * 2.2).add(new T.Vector3(0, 0, p.layer * size * 0.06 * t))],
+    spiral: (p, t, g) => {
+      const h = p.flat.clone().multiplyScalar(1 + 0.7 * t).applyAxisAngle(Z, t * Math.PI * 0.6);
+      return [h.sub(p.flat).add(new T.Vector3(0, 0, p.layer * g * t)), new T.Quaternion().setFromAxisAngle(Z, t * Math.PI * 0.6)];
+    },
+    tumble: (p, t, g) => [p.radial.clone().multiplyScalar(t * 0.9).add(new T.Vector3(0, 0, (p.layer + 1) * g * 0.6 * t)),
+      new T.Quaternion().setFromAxisAngle(p.spinAxis, p.spinAmt * t)],
+    sky: (p, t, g, size) => [new T.Vector3(0, 0, size * 1.1 * t)]
+  };
+}
+const buildLength = B => BUILD_HOLD + B.secs + (B.dir === 'both' ? BUILD_PAUSE + B.secs : 0);
+// How far apart the parts are now (0 together, 1 apart). it: { buildT0, buildTest }. live: playing now.
+function buildAmount(B, it, live, editor, now) {
+  if (!B) return 0;
+  if (!live) { it.buildT0 = 0; return editor ? 0 : B.dir === 'in' ? 1 : 0; }
+  if (BUILD_REDUCED) return B.dir === 'out' ? 1 : 0;
+  if (!it.buildT0) it.buildT0 = now;
+  let t = (now - it.buildT0) / 1000;
+  const len = buildLength(B), c = x => Math.min(1, Math.max(0, x));
+  if (B.repeat && !editor) t %= len + BUILD_GAP;
+  else if (editor && t > len + 1) { it.buildTest = 0; it.buildT0 = 0; }
+  if (B.dir === 'in') return 1 - c((t - BUILD_HOLD) / B.secs);
+  if (B.dir === 'out') return c((t - BUILD_HOLD) / B.secs);
+  return t < BUILD_HOLD + B.secs + BUILD_PAUSE ? c((t - BUILD_HOLD) / B.secs) : 1 - c((t - BUILD_HOLD - B.secs - BUILD_PAUSE) / B.secs);
+}
+// Put the parts where they are at v. Returns false when nothing moved since last time.
+function placeParts(T, moves, it, B, v) {
+  const key = v + '|' + (B ? B.style + B.order + B.dist + B.fade : '');
+  if (it.buildKey === key) return false;
+  it.buildKey = key;
+  const order = B ? B.order : 'all', span = order === 'layer' ? 0.4 : order === 'seq' ? 0.8 : 0;
+  const move = moves[B ? B.style : 'sky'] || moves.sky, size = it.partSize || 1, dist = B ? B.dist : 1;
+  for (const p of it.parts) {
+    const k0 = order === 'layer' ? 1 - p.order : order === 'seq' ? p.seq : 0;
+    const k = Math.min(1, Math.max(0, (v - k0 * span) / (1 - span)));
+    const t = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;   // ease in and out
+    const [off, turn] = t ? move(p, t, size * 0.16, size) : [null, null];
+    p.mesh.position.copy(p.c);
+    if (off) p.mesh.position.add(off.multiplyScalar(dist));
+    if (turn) p.mesh.quaternion.copy(turn); else p.mesh.quaternion.identity();
+    const a = B && B.fade ? 1 - t : 1;                           // fades as it travels; gone once it's fully away
+    if (p.mat.transparent !== a < 1) { p.mat.transparent = a < 1; p.mat.needsUpdate = true; }
+    p.mat.opacity = a;
+    p.mesh.visible = a > 0.01;
+    p.mesh.castShadow = a > 0.5;
+  }
+  return true;
+}
 /* ---------- Editor ---------- */
 let saveTimer = null, pvZ = 1, pvTx = 0, pvTy = 0, zoomF = 1, sel = -1;
 const ICON = t => `<svg aria-hidden="true"><use href="#i-${t}"/></svg>`;
+// Each kind of thing has one colour everywhere in the editor (see the style A CSS): picture blue, video red,
+// sound purple, words gold, 3D orange, button green.
+const KIND = { t: 'text', i: 'image', y: 'video', v: 'video', g: 'video', o: 'video', a: 'audio', m: 'model', b: 'link', l: 'link' };
+const kindOf = e => e.t === 'b' && (e.f & SOUND) ? 'audio' : KIND[e.t] || 'link';
+// The Add tiles. "Video" covers YouTube, Google Drive, OneDrive and video files: the link decides which
+// (see videoKind). The other video types stay in TYPES for the library, old links and the settings' heading.
+const TILES = [
+  { t: 't', kind: 'text', name: 'Words', sub: 'A caption, label or explanation' },
+  { t: 'i', kind: 'image', name: 'Picture', sub: 'A photo, drawing or GIF' },
+  { t: 'v', kind: 'video', name: 'Video', sub: 'YouTube, Drive, OneDrive or a file' },
+  { t: 'a', kind: 'audio', name: 'Sound', sub: 'A recording, e.g. you explaining' },
+  { t: 'm', kind: 'model', name: '3D model', sub: 'Stands on the poster' },
+  { t: 'b', kind: 'link', name: 'Button', sub: 'Opens a web page or plays a sound' },
+];
+// The kind of video a link is: y YouTube, g Google Drive, o OneDrive / SharePoint, v a video file. '' = can't tell yet.
+function videoKind(u) {
+  u = String(u || '').trim();
+  if (!u) return '';
+  if (/youtu\.?be/i.test(u) && ytId(u)) return 'y';
+  if (/drive\.google\.com|docs\.google\.com/i.test(u) && driveId(u)) return 'g';
+  if (/^<iframe/i.test(u) || /1drv\.ms|onedrive\.live\.com|sharepoint\.com|microsoftstream\.com/i.test(u)) return 'o';
+  if (/^https?:\/\/|^resources\//i.test(u)) return 'v';
+  return '';
+}
+// Change a video item to another kind of video, keeping what it can of its settings.
+function setVideoKind(e, nt) {
+  if (!nt || nt === e.t || !'ygov'.includes(e.t)) return false;
+  if ((e.f & AUDIO) && nt !== 'y' && e._box) { e.w = e._box.w; e.h = e._box.h; }
+  const wasDefault = ((e.f || 0) & (OPEN | FULL)) === (TYPES[e.t].f || 0);
+  e.f = (e.f || 0) & ~(nt === 'y' ? 0 : AUDIO);
+  if (wasDefault) e.f = (e.f & ~(OPEN | FULL)) | (TYPES[nt].f || 0);   // e.g. Drive and OneDrive play full-screen at first
+  e.t = nt;
+  return true;
+}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
 function changed(rebuildPreview) {
@@ -1745,7 +2417,8 @@ function changed(rebuildPreview) {
 const snap = n => Math.round(n * 1000) / 1000;
 function label(e) {
   const T = TYPES[e.t];
-  if (e.ref) return (e.t === 'b' && e.txt ? e.txt : T.name) + ' · ' + e.ref + (e.libName && e.t !== 'b' ? ' ' + e.libName : '');
+  // From the class link library: its name, as pupils chose it (names only, as in the Class library tab)
+  if (e.ref) return e.t === 'b' && e.txt ? e.txt : e.libName || (e.t === 't' && e.txt ? e.txt.split('\n')[0].slice(0, 40) : T.name + ' ' + e.ref);
   if (e.t === 'b' || e.t === 'l') return e.txt || T.name;
   if (e.t === 't') return (e.txt || '').split('\n')[0].slice(0, 40) || T.name;
   if (e.t === 'y' && ytId(e.url)) return 'YouTube ' + ytId(e.url);
@@ -1828,7 +2501,14 @@ function select(i, scroll) {
   renderPreview();
   renderList();
   renderInspector();
-  if (i >= 0) { $('#stepAdd').open = true; if (scroll) $('#inspector').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  const side = $('#aSide'), editing = i >= 0;
+  if (side) {
+    const was = side.classList.contains('editing');
+    side.classList.toggle('editing', editing);
+    $('#aEditingBar').hidden = !editing;
+    if (editing && (!was || scroll)) side.scrollTop = 0;
+  }
+  syncStage();
 }
 
 // Move (drag the element), resize (drag a square handle) or turn it (drag the round handle on top).
@@ -1917,13 +2597,15 @@ function renderList() {
   for (let i = scene.length - 1; i >= 0; i--) {
     const e = scene[i], li = document.createElement('li'), p = problem(e);
     li.dataset.i = i;
-    li.innerHTML = `<span class="grip" title="Drag to change the layer order" aria-hidden="true">⠿</span><button class="${i === sel ? 'on' : ''}">${ICON(e.t)}<span>${esc(label(e))}</span>${p ? '<span class="warn">Needs a link</span>' : ''}</button>`;
+    li.innerHTML = `<span class="grip" title="Drag to change the layer order" aria-hidden="true">⠿</span><button type="button" data-kind="${kindOf(e)}" class="${i === sel ? 'on' : ''}">${ICON(e.t)}<span>${esc(label(e))}</span>${p ? '<span class="warn">' + (e.t === 't' ? 'Needs words' : 'Needs a link') + '</span>' : ''}</button>`;
     li.querySelector('button').onclick = () => select(i, true);
     li.querySelector('.grip').addEventListener('pointerdown', ev => dragLayer(ev, li));
     ol.appendChild(li);
   }
   $('#layersHead').hidden = scene.length < 2;
   $('#layersEmpty').hidden = scene.length > 0;
+  $('#aCount').textContent = scene.length ? '(' + scene.length + ')' : '';
+  syncStage();
 }
 function dragLayer(ev, li) {
   ev.preventDefault();
@@ -1971,44 +2653,64 @@ function renderInspector() {
   if (!e) { box.hidden = true; box.innerHTML = ''; return; }
   const T = TYPES[e.t];
   box.hidden = false;
+  box.dataset.kind = kindOf(e);
+  const isVid = 'ygov'.includes(e.t), needsLink = !'tb'.includes(e.t) && !e.url, zip = isZipModel(e), B = e.build;
+  // Builds itself (Tinkercad zips only): see 35-builds
+  const bsel = (k, list) => `<select data-bk="${k}">${list.map(([v, t]) => `<option value="${v}" ${B && B[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const buildBox = !zip ? '' : `<label class="toggle"><input type="checkbox" data-build ${B ? 'checked' : ''}><span>Build it in front of the viewer, each shape flying into place</span></label>
+    ${B ? `<label class="field"><span>What it does</span>${bsel('dir', [['in', 'Builds itself'], ['out', 'Comes apart'], ['both', 'Comes apart, then back together']])}</label>
+    <label class="field"><span>How the parts move</span>${bsel('style', [['sky', 'Drop in from the sky'], ['vertical', 'Stacked layers'], ['mixed', 'Layers and outwards'], ['radial', 'From the middle'], ['along', 'Along its length'], ['across', 'From the sides'], ['spiral', 'Spiral'], ['tumble', 'Tumble']])}</label>
+    <label class="field"><span>Which parts go first</span>${bsel('order', [['layer', B.dir === 'in' ? 'Layer by layer, from the bottom up' : 'Layer by layer'], ['seq', 'One part at a time'], ['all', 'All at once']])}</label>
+    <label class="field"><span>How far the parts travel <output data-bko="dist">×${B.dist}</output></span><input type="range" min="0.5" max="3" step="0.1" data-bkr="dist" value="${B.dist}"></label>
+    <label class="field"><span>How long it takes <output data-bko="secs">${B.secs} s</output></span><input type="range" min="1" max="12" step="0.5" data-bkr="secs" value="${B.secs}"></label>
+    <label class="toggle"><input type="checkbox" data-bkc="fade" ${B.fade ? 'checked' : ''}><span>The parts fade as they travel</span></label>
+    <label class="toggle"><input type="checkbox" data-bkc="repeat" ${B.repeat ? 'checked' : ''}><span>Keep doing it</span></label>
+    <button class="btn" type="button" data-act="buildtry">▶ Try it in the 3D view</button>` : ''}
+    <small class="hint" data-buildmsg style="display:block;margin:6px 0 10px">${B ? 'It starts when the poster is found, and plays again when the poster is found again or the model is tapped.' : 'Tinkercad models can build themselves (or come apart) when the poster is found.'}</small>`;
+  const optHtml = o => o === 'look'
+      ? `<div class="field"><span>Look</span>${LOOKS.map(c => `<label class="toggle"><input type="radio" name="look" data-look="${c.bit}" ${((e.f || 0) & LOOK) === c.bit ? 'checked' : ''}><span>${c.label}</span></label>`).join('')}</div>`
+      : OPTS[o].choice
+      ? `<div class="field"><span>When it's tapped</span>${PLAY.map(c => `<label class="toggle"><input type="radio" name="play" data-play="${c.bit}" ${((e.f || 0) & (OPEN | FULL)) === c.bit ? 'checked' : ''}><span>${c.label}</span></label>`).join('')}${e.t === 'g' ? '<small class="hint" style="margin:0">Google Drive videos play in Google\'s own player, which can\'t start by itself or loop (unless the site has a Drive API key: see Check this link). For a video that starts by itself, use OneDrive or a video file on GitHub. Full-screen works best: Google\'s player is heavy and can slow the tracking on some phones.</small>' : e.t === 'o' ? '<small class="hint" style="margin:0">Full-screen works best for embed codes: OneDrive\'s player is heavy, and on the poster it can slow the tracking on some phones.</small>' : ''}</div>`
+      : `<label class="toggle"><input type="checkbox" data-opt="${o}" ${((e.f || 0) & OPTS[o].bit) ? 'checked' : ''}><span>${OPTS[o].label}</span></label>`;
+  const opts = (T.opts || []).filter(o => o !== 'btn');
+  const playOpts = opts.filter(o => o !== 'look' && o !== 'spin'), lookOpts = opts.filter(o => o === 'look' || o === 'spin');
+  // A group of settings in a tinted box (blue: when it plays · purple: how it looks · gold: size and place)
+  const group = (cls, title, inner) => inner.trim() ? `<div class="sc-box ${cls}" role="group" aria-label="${title}"><p class="sc-box-h" aria-hidden="true">${title}</p>${inner}</div>` : '';
   box.innerHTML = `
-    <h3>${ICON(e.t)}${T.name}</h3>
+    <h3 data-kind="${kindOf(e)}">${ICON(e.t)}${T.name}</h3>
     ${libField(e)}
-    ${T.text === 'area' ? `<label class="field"><span>Text</span><textarea data-k="txt" rows="3" placeholder="Type here. Press Enter for a new line.">${esc(e.txt)}</textarea><small class="err" data-err></small></label>`
-      : T.text ? `<label class="field"><span>Text</span><input type="text" data-k="txt" value="${esc(e.txt)}"></label>` : ''}
+    ${T.text === 'area' ? `<label class="field"><span>Words</span><textarea data-k="txt" rows="3" placeholder="Type here. Press Enter for a new line.">${esc(e.txt)}</textarea><small class="err" data-err></small></label>`
+      : T.text ? `<label class="field"><span>Words on it</span><input type="text" data-k="txt" value="${esc(e.txt)}"></label>` : ''}
     ${e.t === 'b' ? `<div class="field"><span>When it's tapped</span>
       <label class="toggle"><input type="radio" name="btnDo" data-btn="0" ${(e.f & SOUND) ? '' : 'checked'}><span>Opens a web page</span></label>
       <label class="toggle"><input type="radio" name="btnDo" data-btn="1" ${(e.f & SOUND) ? 'checked' : ''}><span>Plays a sound</span></label></div>` : ''}
     ${(e.t === 'a' || e.t === 'm' || (e.t === 'b' && (e.f & SOUND))) ? `<div class="field"><span>${e.t === 'm' ? '3D models' : 'Sounds'} in your site's ${e.t === 'm' ? MODEL_DIR : AUDIO_DIR} folder</span>
       <div class="row" style="gap:6px;flex-wrap:nowrap"><select data-pick style="flex:1;min-width:0"><option value="">Looking…</option></select><button class="btn" type="button" data-act="relist" title="Look again">↻</button>${e.t === 'm' ? '' : '<button class="btn" type="button" data-act="listen" title="Listen">▶</button>'}</div>
       <small class="hint" data-pickmsg style="margin:0"></small></div>` : ''}
-    ${T.url ? `<label class="field"><span>${e.t === 'b' && (e.f & SOUND) ? 'Or a sound file\'s web address' : e.t === 'm' ? 'Or a .glb file\'s web address, or a Google Drive share link' : T.url}</span><input type="url" data-k="url" value="${esc(e.url)}" placeholder="https://"><small class="err" data-err></small></label>` : ''}
+    ${T.url ? `<label class="field"><span>${e.t === 'b' && (e.f & SOUND) ? 'Or a sound file\'s web address' : e.t === 'm' ? 'Or the web address of a .glb file or Tinkercad\'s OBJ zip, or a Google Drive share link' : isVid ? 'The video\'s link: YouTube, Google Drive or OneDrive, or a video file\'s address' : T.url}</span><input type="url" data-k="url" value="${esc(e.url)}" placeholder="https://"><small class="err" data-err></small></label>` : ''}
     ${e.t === 'o' || e.t === 'g' ? `<div class="row" style="margin:-4px 0 8px"><button class="btn" data-act="check">Check this link</button><small data-check aria-live="polite"></small></div>
       <details style="margin-bottom:10px"><summary>How to get a OneDrive link</summary>
         <p class="hint" style="margin:6px 0">Most reliable: open the video in OneDrive, choose <b>Embed</b> (or in Stream: <b>Share → Embed code</b>), copy the code and paste it here.</p>
         <p class="hint" style="margin:0">Or choose <b>Share</b>, set it to <b>Anyone with the link</b>, and copy the link. School accounts may not allow "Anyone" links; if so, ask your IT team or use the embed code.</p>
       </details>` : ''}
-    ${e.t === 'm' ? `<div class="field"><span>On the poster</span>
+    ${e.t === 'm' ? `<details style="margin-bottom:10px"><summary>Getting a 3D model</summary>
+        <p class="hint" style="margin:6px 0">Use a <b>.glb</b> file. Tinkercad: <b>Export → .GLTF (.glb)</b>. Other apps: export as glTF binary. For a model that <b>builds itself</b>, use Tinkercad's <b>Export → .OBJ</b> zip instead (ungroup the shapes that should move on their own first). An .stl or .obj file (3D printing) can be turned into .glb by importing it into Tinkercad and exporting again.</p>
+        <p class="hint" style="margin:0">Put it in your site's <b>${MODEL_DIR}</b> folder on GitHub (then press ↻), or share it from Google Drive (<b>Anyone with the link</b>) and paste the link. Files on other sites only work if that site allows it; GitHub and Google Drive files do. Keep files under about 10 MB so they load quickly on phones.</p>
+      </details>` : ''}
+    ${needsLink ? '<p class="sc-later">Its other settings appear here once it has a link.</p>' : group('sc-play', 'When it plays', playOpts.map(optHtml).join('')) + group('sc-build', 'Builds itself', buildBox) + group('sc-look', 'How it looks', lookOpts.map(optHtml).join('') + `${e.t === 'm' ? `${zip ? '<p class="hint" style="margin:0 0 10px">A Tinkercad model always stands up on the poster in 3D. Press <b>3D view</b> under the poster to see it.</p>' : `<div class="field"><span>On the poster</span>
         <label class="toggle"><input type="radio" name="mshow" data-mshow="1" ${(e.f & STAND) ? 'checked' : ''}><span>Stands up on the poster in 3D: look from the side to see its side</span></label>
-        <label class="toggle"><input type="radio" name="mshow" data-mshow="0" ${(e.f & STAND) ? '' : 'checked'}><span>In a box, like a picture</span></label></div>
+        <label class="toggle"><input type="radio" name="mshow" data-mshow="0" ${(e.f & STAND) ? '' : 'checked'}><span>In a box, like a picture</span></label></div>`}
       <div class="field" data-viewbox ${e.url ? '' : 'hidden'}><span>Position the model</span>
-      <div class="m-pick"><model-viewer data-view camera-controls touch-action="none" interaction-prompt="none" shadow-intensity="0.8" environment-image="neutral"></model-viewer></div>
+      <div class="m-pick" ${zip ? 'hidden' : ''}><model-viewer data-view camera-controls touch-action="none" interaction-prompt="none" shadow-intensity="0.8" environment-image="neutral"></model-viewer></div>
       ${['Turn', 'Tip forward or back', 'Tip sideways'].map((lab, k) => `<div class="m-rot${k ? ' adv-only' : ''}"><span>${lab}</span>
         <button class="btn" type="button" data-q="${k}" data-d="-90" aria-label="${lab} −90°">−90</button><button class="btn" type="button" data-q="${k}" data-d="-15" aria-label="${lab} −15°">−15</button>
         <label class="deg"><input type="number" step="1" data-qv="${k}" aria-label="${lab} in degrees" value="${(e.q || [0, 0, 0])[k]}">°</label>
         <button class="btn" type="button" data-q="${k}" data-d="15" aria-label="${lab} +15°">+15</button><button class="btn" type="button" data-q="${k}" data-d="90" aria-label="${lab} +90°">+90</button></div>`).join('')}
       <div class="row" style="margin-top:6px"><button class="btn" type="button" data-act="q0">Straighten</button>${(e.f & STAND) ? '' : '<button class="btn" type="button" data-act="view0">Reset view</button>'}</div>
       <small class="hint" style="margin:4px 0 0;display:block">${(e.f & STAND) ? 'Turn and tip the model until it stands the way you want; it always rests on the poster. Drag the picture above to look around it (that isn\'t saved). The box on the poster sets its size and place; use <b>3D preview</b> under the poster to see it from an angle.' : 'Turn and tip the model, then drag the picture above to choose how it first faces people (zoom isn\'t saved).'}</small></div>
-      <details style="margin-bottom:10px"><summary>Getting a 3D model</summary>
-        <p class="hint" style="margin:6px 0">Use a <b>.glb</b> file. Tinkercad: <b>Export → .GLTF (.glb)</b>. Other apps: export as glTF binary. An .stl or .obj file (3D printing) can be turned into .glb by importing it into Tinkercad and exporting again.</p>
-        <p class="hint" style="margin:0">Put it in your site's <b>${MODEL_DIR}</b> folder on GitHub (then press ↻), or share it from Google Drive (<b>Anyone with the link</b>) and paste the link. Files on other sites only work if that site allows it; GitHub and Google Drive files do. Keep files under about 10 MB so they load quickly on phones.</p>
-      </details>` : ''}
-    ${(T.opts || []).filter(o => o !== 'btn').map(o => o === 'look'
-      ? `<div class="field"><span>Look</span>${LOOKS.map(c => `<label class="toggle"><input type="radio" name="look" data-look="${c.bit}" ${((e.f || 0) & LOOK) === c.bit ? 'checked' : ''}><span>${c.label}</span></label>`).join('')}</div>`
-      : OPTS[o].choice
-      ? `<div class="field"><span>When it's tapped</span>${PLAY.map(c => `<label class="toggle"><input type="radio" name="play" data-play="${c.bit}" ${((e.f || 0) & (OPEN | FULL)) === c.bit ? 'checked' : ''}><span>${c.label}</span></label>`).join('')}${e.t === 'g' ? '<small class="hint" style="margin:0">Google Drive videos play in Google\'s own player, which can\'t start by itself or loop (unless the site has a Drive API key: see Check this link). For a video that starts by itself, use OneDrive or a video file on GitHub. Full-screen works best: Google\'s player is heavy and can slow the tracking on some phones.</small>' : e.t === 'o' ? '<small class="hint" style="margin:0">Full-screen works best for embed codes: OneDrive\'s player is heavy, and on the poster it can slow the tracking on some phones.</small>' : ''}</div>`
-      : `<label class="toggle"><input type="checkbox" data-opt="${o}" ${((e.f || 0) & OPTS[o].bit) ? 'checked' : ''}><span>${OPTS[o].label}</span></label>`).join('')}
-    ${isStand(e) ? '' : `<div class="field"><span>Turn</span>
+      ` : ''}
+`)}
+    ${group('sc-place', 'Size and place', `${isStand(e) ? '' : `<div class="field"><span>Turn</span>
       <div class="row turn-row">
         <button class="btn" type="button" data-turn="-15" title="Turn left 15°">⟲ 15°</button>
         <label class="deg"><input type="number" step="1" data-k="r" aria-label="Angle in degrees">°</label>
@@ -2038,11 +2740,12 @@ function renderInspector() {
         <button class="btn" type="button" data-layer="down" ${sel === 0 ? 'disabled' : ''} title="One layer down">Backward</button>
         <button class="btn" type="button" data-layer="bottom" ${sel === 0 ? 'disabled' : ''} title="Behind everything">To back</button>
       </div></div>
-    <div class="row" style="margin-top:12px">
-      <button class="btn" data-act="dup">Duplicate</button>
-      <button class="btn danger" data-act="del">Delete</button>
+    `)}
+    <div class="sc-acts">
+      <button class="btn" type="button" data-act="dup">Duplicate</button>
+      <button class="btn danger" type="button" data-act="del">Delete</button>
     </div>
-    <p class="hint" style="margin:10px 0 0">Drag the yellow handles to resize, or the round one on top to turn it. Hold Shift to stretch or turn freely.</p>`;
+    <p class="hint" style="margin:10px 0 0">Drag the handles on the poster to resize it, or the round one on top to turn it. Hold Shift to stretch or turn freely.</p>`;
   const err = box.querySelector('[data-err]');
   const showErr = () => { err.textContent = problem(e); };
   showErr();
@@ -2068,11 +2771,22 @@ function renderInspector() {
         if (k === 'url' || (k === 'txt' && e.t === 't')) dropRef(e, box);
         if (k === 'url' && e.t === 'i') e._fit = true;
         if (k === 'url' && e.t === 'm') {
-          delete e.o;
+          delete e.o; delete e._zip;
+          if (ZIP_NAME.test(e.url)) e.f = (e.f || 0) | STAND;   // a Tinkercad zip always stands up
           const vb = box.querySelector('[data-viewbox]'), v = box.querySelector('[data-view]');
-          vb.hidden = !e.url; if (e.url) { v.setAttribute('camera-orbit', orbitOf(e)); v.setAttribute('src', fileSrc(e.url)); }
+          if (vb && v) { vb.hidden = !e.url; if (e.url && !isZipModel(e)) { v.setAttribute('camera-orbit', orbitOf(e)); v.setAttribute('src', fileSrc(e.url)); } }
         }
+        // A Video: the link says which kind (YouTube, Google Drive, OneDrive or a file), so the tile needn't ask.
+        const switched = k === 'url' && isVid && setVideoKind(e, videoKind(e.url));
         if (k === 'url' && e.t === 'o') { e.url = cleanOneDrive(inp.value); if (e.url !== inp.value.trim()) inp.value = e.url; }
+        // Its other settings appear (or go) when it gets (or loses) its link: draw the settings again, keeping the cursor.
+        if (k === 'url' && (switched || needsLink !== (!'tb'.includes(e.t) && !e.url) || zip !== isZipModel(e))) {
+          renderPreview(); renderList(); changed(false); renderInspector();
+          const u = $('#inspector [data-k=url]');
+          if (u) { u.focus(); const n = u.value.length; try { u.setSelectionRange(n, n); } catch (x) {} }
+          if (switched) toast('Got it: ' + TYPES[e.t].name);
+          return;
+        }
         showErr();
       }
       renderPreview(); renderList(); changed(false);
@@ -2107,7 +2821,7 @@ function renderInspector() {
   if (view) {
     ensureModelViewer().catch(() => {});
     const standing = !!(e.f & STAND);
-    if (e.url) view.setAttribute('src', fileSrc(e.url));
+    if (e.url && !zip) view.setAttribute('src', fileSrc(e.url));
     view.setAttribute('orientation', orientOf(e));
     view.setAttribute('camera-orbit', standing ? '30deg 70deg auto' : orbitOf(e));
     let t = 0;
@@ -2156,7 +2870,49 @@ function renderInspector() {
   box.querySelector('[data-act=dup]').onclick = () => { const c = JSON.parse(JSON.stringify(e)); c.x = snap(c.x + 0.03); c.y = snap(c.y + 0.03); scene.push(c); select(scene.length - 1); changed(false); toast('Duplicated'); };
   box.querySelectorAll('[data-layer]').forEach(b => { b.onclick = () => moveLayer(b.dataset.layer); });
   box.querySelector('[data-act=del]').onclick = deleteSelected;
+  // Builds itself
+  const bOn = box.querySelector('[data-build]');
+  if (bOn) bOn.onchange = () => {
+    if (bOn.checked) { e.build = Object.assign({}, e.buildWas || BUILD_DEFAULT); e.f = (e.f || 0) | STAND; }
+    else { e.buildWas = e.build; delete e.build; }
+    changed(true); renderInspector();
+    if (bOn.checked) tryBuild(e);
+  };
+  box.querySelectorAll('[data-bk]').forEach(m => { m.onchange = () => { e.build[m.dataset.bk] = m.value; changed(false); if (m.dataset.bk === 'dir') renderInspector(); tryBuild(e); }; });
+  box.querySelectorAll('[data-bkr]').forEach(r => {
+    const k = r.dataset.bkr;
+    r.oninput = () => { e.build[k] = +r.value; box.querySelector(`[data-bko="${k}"]`).textContent = k === 'dist' ? '×' + r.value : r.value + ' s'; changed(false); };
+    r.onchange = () => tryBuild(e);
+  });
+  box.querySelectorAll('[data-bkc]').forEach(c => { c.onchange = () => { e.build[c.dataset.bkc] = c.checked; changed(false); tryBuild(e); }; });
+  const bTry = box.querySelector('[data-act=buildtry]'); if (bTry) bTry.onclick = () => tryBuild(e);
+  // A Google Drive link (no name to go by): read its first bytes to see whether it's a Tinkercad zip
+  if (e.t === 'm' && e.url && e._zip === undefined && !ZIP_NAME.test(e.url) && !GLTF_NAME.test(e.url)) {
+    const url = e.url;
+    probeZip(url).then(z => {
+      if (e.url !== url || e._zip !== undefined) return;
+      e._zip = z;
+      if (!z) return;
+      e.f = (e.f || 0) | STAND;
+      renderPreview(); changed(false);
+      if (scene[sel] === e && !$('#inspector').contains(document.activeElement)) renderInspector();
+    });
+  }
   syncNums();
+}
+// Play a Tinkercad model's build once in the editor's 3D view (it opens the 3D view if needed).
+function tryBuild(e) {
+  if (!e.build) return;
+  if (!pv3d) set3dPreview(true);
+  let n = 0;
+  const go = () => {
+    if (!editorStage || !pv3d) return;
+    const parts = editorStage.partsOf(e), msg = $('#inspector [data-buildmsg]');
+    if (parts === null) { if (++n < 60) setTimeout(go, 250); return; }
+    if (parts < 2) { if (msg) msg.textContent = 'This model is all one piece, so it can’t build itself. In Tinkercad, ungroup the shapes that should move separately, then export as .OBJ again.'; return; }
+    editorStage.testBuild(e);
+  };
+  setTimeout(go, 50);
 }
 // Tries the link in this browser and says whether it will play.
 // Can this Google Drive video play directly (so it can start by itself and loop on the poster)?
@@ -2212,7 +2968,7 @@ function syncShapeUI() {
 // grouped by the folders inside it.
 let previewSnd = null;
 function fillSoundPicker(e, box, fresh) {
-  const M = e.t === 'm', DIR = M ? MODEL_DIR : AUDIO_DIR, EXT = M ? MODEL_EXT : AUDIO_EXT, noun = M ? '3D model' : 'sound';
+  const M = e.t === 'm', DIR = M ? MODEL_DIR : AUDIO_DIR, EXT = M ? /\.(glb|gltf|zip)$/i : AUDIO_EXT, noun = M ? '3D model' : 'sound';
   const sel = box.querySelector('[data-pick]'), msg = box.querySelector('[data-pickmsg]');
   const urlIn = box.querySelector('[data-k=url]');
   box.querySelector('[data-act=relist]').onclick = () => fillSoundPicker(e, box, true);
@@ -2243,144 +2999,6 @@ function fillSoundPicker(e, box, fresh) {
     msg.textContent = list.length + ' ' + noun + (list.length === 1 ? '' : 's') + ' found.';
   }).catch(err => { if (!sel.isConnected) return; sel.innerHTML = '<option value="">Not available</option>'; msg.textContent = err.message; });
 }
-/* ---------- Class link library: the editor side ---------- */
-// Which library rows an item can use: rows of its own kind (any kind of video for a video; sounds for a
-// button that plays a sound), plus rows without a Type (or with one that isn't understood) for anything
-// but Text.
-function libChoices(e) {
-  if (!lib) return [];
-  const kind = e.t === 'b' && (e.f & SOUND) ? 'a' : e.t === 'l' ? 'b' : e.t;
-  return lib.entries.map((en, i) => ({ en, i })).filter(({ en }) =>
-    'ygov'.includes(kind) ? 'ygov'.includes(en.item) : en.item === kind || (kind !== 't' && en.item !== 't' && (en.type === '' || en.type === 'unknown')));
-}
-function libField(e) {
-  if (!lib) return e.ref ? `<p class="note-box">From the class link library: <b>${esc(e.ref)}</b>. ${libValue ? 'Loading the library…' : ''}</p>` : '';
-  const list = libChoices(e);
-  if (!list.length && !e.ref) return '';
-  const cur = e.ref ? lib.entries.indexOf(Library.find(lib.entries, e.ref)) : -1;
-  return `<label class="field lib-field"><span>${ICON('lib')}Choose from the class link library</span>
-    <select data-libpick><option value="">${list.length ? 'Choose…' : 'Nothing of this kind in the library'}</option>${list.map(({ en, i }) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${esc(Library.title(en))}</option>`).join('')}</select>
-    <small data-libmsg>${e.ref ? (cur >= 0 ? 'Uses <b>' + esc(e.ref) + '</b> from the library: changing the sheet changes this poster, even printed copies.' : '<b>' + esc(e.ref) + '</b> isn’t in the library any more. Choose again.') : 'Or fill it in yourself below.'}</small></label>`;
-}
-// Use a library row for an item.
-function applyEntry(e, en) {
-  e.ref = Library.refFor(en); e.libName = en.name;
-  if (e.t === 't') e.txt = en.link;
-  else {
-    e.url = en.link;
-    if (e.t === 'i') e._fit = true;
-    if (e.t === 'm') delete e.o;
-    if (e.t === 'b' && (!e.txt || e.txt === 'Tap me') && en.name) e.txt = en.name;
-  }
-}
-// Typing an address (or a Text item's words) yourself stops using the library row.
-function dropRef(e, box) {
-  if (!e.ref) return;
-  delete e.ref; delete e.libName;
-  const lp = box.querySelector('[data-libpick]'), m = box.querySelector('[data-libmsg]');
-  if (lp) lp.value = ''; if (m) m.textContent = 'Or fill it in yourself below.';
-}
-// The "From the class link library" list under the Add tiles: picking a row adds the right kind of item.
-function addFromLibrary(en) {
-  const t = en.item || 'b';
-  addType(t);
-  const e = scene[scene.length - 1];
-  if (t === 't' && en.link.length > 90) { e.h = Math.min(0.5, 0.14 + Math.ceil((en.link.length - 90) / 90) * 0.06); e.y = snap(Math.max(0.03, e.y - (e.h - 0.14) / 2)); }
-  applyEntry(e, en);
-  $('#libPick').hidden = true; syncLibTile();
-  select(scene.length - 1, true); renderPreview(); changed(false);
-  toast('Added ' + (en.name || TYPES[t].name));
-}
-function fillLibList() {
-  const ul = $('#libList'), q = $('#libFilter').value.trim().toLowerCase();
-  ul.innerHTML = '';
-  if (!lib) return;
-  const rows = lib.entries.filter(en => !q || (en.num + ' ' + en.name + ' ' + en.typeWord + ' ' + (en.type === 'text' ? en.link : '')).toLowerCase().includes(q));
-  for (const en of rows) {
-    const li = document.createElement('li'), t = en.item || 'b';
-    li.innerHTML = `<button type="button">${ICON(t)}<span>${esc(Library.title(en))}</span><small>${esc(TYPES[t].name)}</small></button>`;
-    li.firstChild.onclick = () => addFromLibrary(en);
-    ul.appendChild(li);
-  }
-  if (!rows.length) ul.innerHTML = '<li class="hint" style="margin:4px">Nothing matches.</li>';
-  $('#libFilter').hidden = lib.entries.length < 8;
-}
-function syncLibTile() {
-  const tile = $('#libTile');
-  if (!tile) return;
-  tile.hidden = !(lib && lib.entries.length);
-  tile.setAttribute('aria-expanded', String(!$('#libPick').hidden));
-}
-// The teacher panel: what was loaded, and anything odd in the sheet.
-function renderLibUi(state, msg) {
-  const st = $('#libStatus'), n = lib ? lib.entries.length : 0;
-  $('#libActs').hidden = !libValue;
-  $('#libCount').textContent = lib ? '(' + n + ')' : '';
-  if (libValue) $('#libOpen').href = Library.sheetUrl(libValue);
-  st.hidden = !libValue; st.style.borderLeftColor = state === 'error' ? 'var(--warn)' : '';
-  if (state === 'loading') st.textContent = 'Loading the sheet…';
-  else if (state === 'error') st.textContent = msg;
-  else if (lib) {
-    const counts = {};
-    lib.entries.forEach(en => { const nm = TYPES[en.item || 'b'].name; counts[nm] = (counts[nm] || 0) + 1; });
-    const odd = lib.entries.filter(en => en.type === 'unknown');
-    st.innerHTML = (n ? `<b>${n} thing${n === 1 ? '' : 's'}</b> ready to choose: ` + Object.entries(counts).map(([k, c]) => c + ' × ' + esc(k)).join(', ') + '.'
-      : 'The sheet has nothing in it yet (each row needs a link, or a Type of <b>text</b>).') +
-      (lib.fromCopy ? ' <br>Couldn’t reach the sheet, so this is the copy saved on this device.' : '') +
-      (odd.length ? '<br>' + odd.slice(0, 3).map(en => `Row ${en.row}: “${esc(en.typeWord)}” isn’t one of the types (${Library.TYPE_LIST.join(', ')}), so it’s offered on every kind of item.`).join('<br>') : '');
-  }
-  if (document.activeElement !== $('#inLib')) $('#inLib').value = libValue ? (/^(e:)?[\w-]{25,}(\.\d+)?$/.test(libValue) ? Library.sheetUrl(libValue) : libValue) : '';
-  syncLibTile();
-  if (!$('#libPick').hidden) fillLibList();
-}
-let libSeq = 0;
-async function setLibrary(input, fresh) {
-  const v = Library.idFrom(input), my = ++libSeq;
-  libValue = v; lib = null;
-  if (!v) { $('#libPick').hidden = true; renderLibUi(); return; }
-  renderLibUi('loading');
-  try {
-    const L = await Library.load(v, fresh);
-    if (my !== libSeq) return;
-    lib = L;
-    Library.resolve(scene, L.entries);
-    renderLibUi();
-  } catch (err) {
-    if (my !== libSeq) return;
-    renderLibUi('error', err.message);
-  }
-  renderList(); renderInspector(); renderPreview(); changed(false);
-}
-function initLibrary() {
-  const tile = document.createElement('button');
-  tile.className = 'tile lib-tile'; tile.id = 'libTile'; tile.hidden = true;
-  tile.setAttribute('aria-controls', 'libPick');
-  tile.innerHTML = ICON('lib') + '<b>From the class library</b><small>Choose something your teacher has listed</small>';
-  tile.onclick = () => { const p = $('#libPick'); p.hidden = !p.hidden; if (!p.hidden) { $('#libFilter').value = ''; fillLibList(); p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } syncLibTile(); };
-  $('#palette').prepend(tile);
-  $('#libPickClose').onclick = () => { $('#libPick').hidden = true; syncLibTile(); };
-  $('#libFilter').oninput = fillLibList;
-  let t = 0;
-  $('#inLib').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (Library.idFrom($('#inLib').value) !== libValue) setLibrary($('#inLib').value, false); }, 500); });
-  $('#inLib').addEventListener('change', () => { clearTimeout(t); if (Library.idFrom($('#inLib').value) !== libValue) setLibrary($('#inLib').value, false); });
-  $('#libReload').onclick = () => setLibrary(libValue, true);
-  $('#libRemove').onclick = () => {
-    if (scene.some(e => e.ref) && !confirm('Things chosen from the library keep their links, but changing the sheet won’t change them any more. Stop using the library?')) return;
-    scene.forEach(e => { delete e.ref; delete e.libName; });
-    setLibrary('', false); renderList(); renderInspector(); changed(false);
-  };
-  $('#libPupil').onclick = async () => {
-    const link = location.href.split('#')[0] + '#lib=' + encodeURIComponent(libValue);
-    try { await navigator.clipboard.writeText(link); toast('Link for pupils copied'); }
-    catch (e) { prompt('Copy this link for pupils:', link); }
-  };
-  $('#libHeading').onclick = async () => {
-    const out = $('#libHeadingOut');
-    try { await navigator.clipboard.writeText(Library.HEADING); out.textContent = 'Copied: click cell A1 of a new Google Sheet and paste.'; }
-    catch (e) { out.textContent = 'Type these in row 1: Number, Type, Name, Link or text.'; }
-  };
-}
-
 function deleteSelected() {
   if (sel < 0) return;
   scene.splice(sel, 1);
@@ -2427,6 +3045,8 @@ async function updateExport() {
     }
   }
   drawPreviewPoster();
+  drawShareViews();
+  syncStage();
 }
 
 function download(canvas, name) {
@@ -2448,7 +3068,9 @@ function setPosterMode(on) {
 }
 function posterUi() {
   $('#posterCtl').hidden = !poster.img;
-  $('#uploadLabel').textContent = poster.img ? 'Choose a different image' : 'Choose your poster image';
+  $('#uploadLabel').textContent = poster.img ? 'Choose a different picture' : 'Choose your poster picture';
+  document.body.classList.toggle('has-picture', !!poster.img);
+  syncStage();
 }
 function loadPosterFile(f) {
   if (!f || !f.type.startsWith('image/')) { toast('That file is not an image'); return; }
@@ -2510,12 +3132,11 @@ function initEditor() {
   addEventListener('resize', () => { if (!$('#editor').hidden) applyZoom(); });
 
   const pal = $('#palette');
-  for (const t of Object.keys(TYPES).filter(t => !TYPES[t].hidden)) {
+  for (const tile of TILES) {
     const b = document.createElement('button');
-    b.className = 'tile';
-    b.innerHTML = ICON(t) + `<b>${TYPES[t].name}</b><small>${TYPES[t].sub}</small>`;
-    b.title = TYPES[t].sub;
-    b.onclick = () => addType(t);
+    b.type = 'button'; b.className = 'add-kind'; b.dataset.kind = tile.kind;
+    b.innerHTML = `<span class="ak-ico" aria-hidden="true">${ICON(tile.t)}</span>${tile.name}<small>${tile.sub}</small>`;
+    b.onclick = () => addType(tile.t);
     pal.appendChild(b);
   }
   initLibrary();
@@ -2532,7 +3153,7 @@ function initEditor() {
 
   // Keyboard: Delete removes, arrows nudge, Escape deselects.
   document.addEventListener('keydown', ev => {
-    if ($('#editor').hidden || sel < 0) return;
+    if ($('#editor').hidden || sel < 0 || document.querySelector('dialog[open]')) return;
     if (ev.target.closest('input, textarea, select')) return;
     const e = scene[sel], step = ev.shiftKey ? 0.02 : 0.005;
     if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); deleteSelected(); }
@@ -2562,6 +3183,411 @@ function initEditor() {
   loadPosterLocal();
 }
 
+/* ---------- Class link library: the editor side ----------
+   (7 Dec, brought over from the AR Panorama tour maker)
+   - Pupils: a "Class library" tab beside "Make your own", with the sheet's things as buttons (names only,
+     filtered by kind); each thing's settings has "Choose from the class link library" (names only too).
+   - Teachers (Settings): the sheet's address, What's in it (grouped by kind, each with Open), Make a poster
+     with it, Check every link, and the link for pupils.
+   - Live: an open editor reads the sheet again every 30 s while the tab is showing (and when it's shown
+     again); new or changed rows appear, and things already on the poster from the library take their new
+     link or words. A sheet that can't be reached changes nothing.
+   - Once the editor has a library, every link it makes carries it (see pack), so a pupil who comes back
+     to their poster (the viewer's Edit button) still has it. The viewer only reads the sheet when the
+     poster uses it. */
+// Which library rows an item can use: rows of its own kind (any kind of video for a video; sounds for a
+// button that plays a sound), plus rows without a Type (or with one that isn't understood) for anything
+// but Text.
+function libChoices(e) {
+  if (!lib) return [];
+  const kind = e.t === 'b' && (e.f & SOUND) ? 'a' : e.t === 'l' ? 'b' : e.t;
+  return lib.entries.map((en, i) => ({ en, i })).filter(({ en }) =>
+    'ygov'.includes(kind) ? 'ygov'.includes(en.item) : en.item === kind || (kind !== 't' && en.item !== 't' && (en.type === '' || en.type === 'unknown')));
+}
+function libField(e) {
+  if (!lib) return e.ref ? `<p class="note-box">From the class link library: <b>${esc(e.ref)}</b>. ${libValue ? 'Loading the library…' : ''}</p>` : '';
+  const list = libChoices(e);
+  if (!list.length && !e.ref) return '';
+  const cur = e.ref ? lib.entries.indexOf(Library.find(lib.entries, e.ref)) : -1;
+  return `<label class="field lib-field"><span>${ICON('lib')}Choose from the class link library</span>
+    <select data-libpick><option value="">${list.length ? 'Choose…' : 'Nothing of this kind in the library'}</option>${list.map(({ en, i }) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${esc(Library.label(en, lib.entries))}</option>`).join('')}</select>
+    <small data-libmsg>${e.ref ? (cur >= 0 ? 'From the library: changing the sheet changes this poster, even printed copies.' : '<b>' + esc(e.ref) + '</b> isn’t in the library any more. Choose again.') : 'Or fill it in yourself below.'}</small></label>`;
+}
+// Use a library row for an item.
+function applyEntry(e, en) {
+  e.ref = Library.refFor(en); e.libName = en.name;
+  if (e.t === 't') e.txt = en.link;
+  else {
+    e.url = en.link;
+    if (e.t === 'i') e._fit = true;
+    if (e.t === 'm') delete e.o;
+    if (e.t === 'b' && (!e.txt || e.txt === 'Tap me') && en.name) e.txt = en.name;
+  }
+}
+// Typing an address (or a Text item's words) yourself stops using the library row.
+function dropRef(e, box) {
+  if (!e.ref) return;
+  delete e.ref; delete e.libName;
+  const lp = box.querySelector('[data-libpick]'), m = box.querySelector('[data-libmsg]');
+  if (lp) lp.value = ''; if (m) m.textContent = 'Or fill it in yourself below.';
+}
+// The Class library tab: pressing a row adds the right kind of item, already filled in.
+function addFromLibrary(en) {
+  const t = en.item || 'b';
+  addType(t);
+  const e = scene[scene.length - 1];
+  if (t === 't' && en.link.length > 90) { e.h = Math.min(0.5, 0.14 + Math.ceil((en.link.length - 90) / 90) * 0.06); e.y = snap(Math.max(0.03, e.y - (e.h - 0.14) / 2)); }
+  applyEntry(e, en);
+  select(scene.length - 1, true); renderPreview(); changed(false);
+  toast('Added ' + (en.name || TYPES[t].name));
+}
+
+// ---- what kind a row is, for colours, icons and the filters
+const LIB_KIND_NAME = { text: 'Words', image: 'Picture', video: 'Video', audio: 'Sound', model: '3D model', link: 'Link', doc: 'Document' };
+const LIB_KIND_ICON = { text: 't', image: 'i', video: 'v', audio: 'a', model: 'm', link: 'l', doc: 'doc' };
+const LIB_FILTERS = [['', 'All'], ['text', 'Words'], ['image', 'Pictures'], ['video', 'Videos'], ['audio', 'Sounds'], ['model', '3D'], ['link', 'Links'], ['doc', 'Documents']];
+const entryKind = en => en.type === 'doc' ? 'doc' : en.type === 'text' ? 'text' : KIND[en.item] || 'link';
+let libTabFilter = '';
+function drawLibTab() {
+  const entries = lib ? lib.entries : [];
+  $('#aTabs').hidden = !entries.length;
+  if (!entries.length) selectAddTab('own');
+  const have = new Set(entries.map(entryKind));
+  if (libTabFilter && !have.has(libTabFilter)) libTabFilter = '';
+  const box = $('#libFilters');
+  box.innerHTML = '';
+  if (have.size > 1) LIB_FILTERS.filter(([k]) => !k || have.has(k)).forEach(([k, name]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'a-chip'; b.dataset.kind = k; b.textContent = name;
+    b.setAttribute('aria-pressed', String(k === libTabFilter));
+    b.onclick = () => { libTabFilter = k; drawLibTab(); };
+    box.appendChild(b);
+  });
+  const find = $('#libFilter');
+  find.hidden = entries.length < 12;
+  const q = find.hidden ? '' : find.value.trim().toLowerCase();
+  const list = $('#libList');
+  list.innerHTML = '';
+  const rows = entries.filter(en => (!libTabFilter || entryKind(en) === libTabFilter) &&
+    (!q || (en.num + ' ' + en.name + ' ' + (en.type === 'text' ? en.link : '')).toLowerCase().includes(q)));
+  for (const en of rows) {
+    const k = entryKind(en), b = document.createElement('button');
+    b.type = 'button'; b.className = 'a-lib-item'; b.dataset.kind = k;
+    b.innerHTML = `<span class="a-lib-ico" aria-hidden="true">${ICON(LIB_KIND_ICON[k])}</span><span class="a-lib-name">${esc(Library.label(en, entries))}</span><span class="a-lib-kind">${LIB_KIND_NAME[k]}</span>`;
+    b.title = Library.label(en, entries);
+    b.onclick = () => addFromLibrary(en);
+    list.appendChild(b);
+  }
+  if (!rows.length && entries.length) list.innerHTML = '<p class="a-lib-none">Nothing matches.</p>';
+}
+// Tabs: Make your own | Class library (arrow keys move between them)
+function selectAddTab(which) {
+  const own = which === 'own';
+  $('#aTabOwn').setAttribute('aria-selected', String(own)); $('#aTabOwn').tabIndex = own ? 0 : -1;
+  $('#aTabLib').setAttribute('aria-selected', String(!own)); $('#aTabLib').tabIndex = own ? -1 : 0;
+  $('#aPaneOwn').hidden = !own; $('#aPaneLib').hidden = own;
+}
+
+// Settings → What's in it: the sheet's rows by kind, as soon as it loads
+const LIB_GROUPS = [['text', 'Words'], ['image', 'Pictures'], ['video', 'Videos'], ['sound', 'Sounds'], ['model', '3D models'],
+  ['link', 'Links'], ['doc', 'Documents'], ['', 'For any kind of thing']];
+const KIND_OF_TYPE = { text: 'text', image: 'image', video: 'video', sound: 'audio', model: 'model', link: 'link', doc: 'doc' };
+function drawContents() {
+  const entries = lib ? lib.entries : [];
+  $('#libContents').hidden = !entries.length;
+  const box = $('#libGroups');
+  box.innerHTML = '';
+  for (const [type, title] of LIB_GROUPS) {
+    const rows = entries.filter(en => type ? en.type === type : (!en.type || en.type === 'unknown'));
+    if (!rows.length) continue;
+    const g = document.createElement('section');
+    g.className = 'a-lib-group'; g.dataset.kind = KIND_OF_TYPE[type] || '';
+    g.innerHTML = `<h5>${title} (${rows.length})</h5><ul>${rows.map(en => {
+      let open = '';
+      if (en.type !== 'text') { try { open = `<a href="${esc(new URL(/^resources\//.test(en.link) ? en.link : en.link, location.href).href)}" target="_blank" rel="noopener" aria-label="Open ${esc(en.name || 'this link')} in a new tab">Open</a>`; } catch (x) {} }
+      return `<li><span class="a-lib-num">${en.num ? '#' + esc(en.num) : '—'}</span><span class="a-lib-row-name">${esc(en.name || (en.type === 'text' ? en.link.split('\n')[0].slice(0, 60) : '(no name)'))}</span>${open}</li>`;
+    }).join('')}</ul>`;
+    box.appendChild(g);
+  }
+}
+
+// The teacher's panel: what was loaded, and anything odd in the sheet.
+function renderLibUi(state, msg) {
+  const st = $('#libStatus'), n = lib ? lib.entries.length : 0;
+  $('#libActs').hidden = !libValue;
+  $('#libCount').textContent = lib ? '(' + n + ')' : '';
+  $('#libPupilBox').hidden = !libValue || !lib;
+  if (libValue) $('#libOpen').href = Library.sheetUrl(libValue);
+  st.hidden = !libValue; st.style.borderLeftColor = state === 'error' ? 'var(--warn)' : '';
+  if (state === 'loading') st.textContent = 'Loading the sheet…';
+  else if (state === 'error') st.textContent = msg;
+  else if (lib) {
+    const counts = {};
+    lib.entries.forEach(en => { const nm = LIB_KIND_NAME[entryKind(en)]; counts[nm] = (counts[nm] || 0) + 1; });
+    const odd = lib.entries.filter(en => en.type === 'unknown');
+    st.innerHTML = (n ? `<b>${n} thing${n === 1 ? '' : 's'}</b> ready to choose: ` + Object.entries(counts).map(([k, c]) => c + ' × ' + esc(k)).join(', ') + '.'
+      : 'The sheet has nothing in it yet (each row needs a link, or a Type of <b>text</b>).') +
+      (msg ? ' ' + msg : '') +
+      (lib.fromCopy ? ' <br>Couldn’t reach the sheet, so this is the copy saved on this device.' : '') +
+      (odd.length ? '<br>' + odd.slice(0, 3).map(en => `Row ${en.row}: “${esc(en.typeWord)}” isn’t one of the types (${Library.TYPE_LIST.join(', ')}), so it’s offered on every kind of item.`).join('<br>') : '');
+  }
+  if (document.activeElement !== $('#inLib')) $('#inLib').value = libValue ? (/^(e:)?[\w-]{25,}(\.\d+)?$/.test(libValue) ? Library.sheetUrl(libValue) : libValue) : '';
+  drawLibTab();
+  drawContents();
+}
+let libSeq = 0;
+async function setLibrary(input, fresh) {
+  const v = Library.idFrom(input), my = ++libSeq;
+  libValue = v; lib = null;
+  $('#libReport').innerHTML = '';
+  if (!v) { renderLibUi(); return; }
+  renderLibUi('loading');
+  try {
+    const L = await Library.load(v, fresh);
+    if (my !== libSeq) return;
+    lib = L;
+    Library.resolve(scene, L.entries);
+    renderLibUi();
+  } catch (err) {
+    if (my !== libSeq) return;
+    renderLibUi('error', err.message);
+  }
+  renderList(); renderInspector(); renderPreview(); changed(false);
+}
+
+// ---- the library stays live: the teacher's changes reach an open editor without a reload
+const LIB_LIVE_MS = 30000;
+let libLiveBusy = false, libLiveAt = 0, libChecking = false;
+const libSig = entries => JSON.stringify(entries.map(e => [e.num, e.type, e.name, e.link]));
+async function refreshLibLive() {
+  if (!libValue || !lib || libLiveBusy || libChecking || document.hidden || $('#editor').hidden) return;
+  if (Date.now() - libLiveAt < 10000) return;
+  libLiveBusy = true; libLiveAt = Date.now();
+  try {
+    const value = libValue, got = await Library.load(value, true);
+    if (value !== libValue || got.fromCopy || !lib || libSig(got.entries) === libSig(lib.entries)) return;
+    lib = got;
+    Library.resolve(scene, lib.entries);
+    renderLibUi(null, 'Updated from the sheet just now.');
+    renderList(); renderPreview(); changed(false);
+    // the open settings are drawn again only when nobody is typing in them
+    if (!$('#inspector').contains(document.activeElement)) renderInspector();
+    toast('The class link library has just been updated');
+  } catch (e) { /* try again next time */ } finally { libLiveBusy = false; }
+}
+setInterval(refreshLibLive, LIB_LIVE_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLibLive(); });
+addEventListener('focus', () => refreshLibLive());
+
+// ---- Check every link: what each one is, and whether a phone will be able to use it, before any pupil does
+const LIB_STATE_WORD = { ok: '✓ OK', warn: '⚠ Check', bad: '✗ Problem', unknown: '? Open to check' };
+const libTimeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(() => res({ state: 'unknown', msg: 'It took too long to answer. Try opening it.' }), ms))]);
+function libLoads(kind, url) {
+  return new Promise(res => {
+    if (kind === 'i') {
+      const im = new Image(); im.referrerPolicy = 'no-referrer';
+      im.onload = () => res({ state: 'ok', msg: 'Opens (' + im.naturalWidth + ' × ' + im.naturalHeight + ').' });
+      im.onerror = () => res({ state: 'bad', msg: 'The picture didn’t open. Check the link, and that it’s shared publicly.' });
+      im.src = url;
+    } else {
+      const m = document.createElement(kind === 'a' ? 'audio' : 'video');
+      m.preload = 'metadata'; m.muted = true;
+      m.onloadedmetadata = () => { res({ state: 'ok', msg: 'Plays' + (isFinite(m.duration) ? ' (' + Math.round(m.duration) + ' s).' : '.') }); m.removeAttribute('src'); m.load(); };
+      m.onerror = () => res({ state: 'bad', msg: 'It didn’t play. Check the link goes straight to the file, and that it’s shared publicly.' });
+      m.src = url;
+    }
+  });
+}
+// Ask Google what anyone with the link may do with a Drive file (one small request; needs the site's key).
+async function driveAccess(link) {
+  const id = driveId(link);
+  if (!id || !DRIVE_API_KEY || !/^https?:$/.test(location.protocol)) return null;
+  try {
+    const r = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?fields=name,capabilities(canEdit)&supportsAllDrives=true&key=' + encodeURIComponent(DRIVE_API_KEY), { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return { name: j.name || '', canEdit: !!(j.capabilities && j.capabilities.canEdit) };
+  } catch (e) { return null; }
+}
+async function libCheckEntry(en) {
+  const link = en.link, it = en.item;
+  if (en.type === 'text') return { state: 'ok', kind: 'Words', msg: link.length + ' characters.' };
+  if (ytId(link) && /youtu/i.test(link)) {
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + ytId(link)));
+      if (r.ok) { const j = await r.json(); return { state: 'ok', kind: 'YouTube', det: 'y', msg: '“' + esc(j.title || 'video') + '”.' }; }
+      return { state: 'bad', kind: 'YouTube', msg: 'YouTube says it’s private, removed or can’t be shown on other websites.' };
+    } catch (e) { return { state: 'unknown', kind: 'YouTube', msg: 'Couldn’t ask YouTube. Try opening it.' }; }
+  }
+  if (/drive\.google\.com|docs\.google\.com/i.test(link) && driveId(link)) {
+    const info = await driveAccess(link);
+    if (!info) return { state: location.protocol.startsWith('http') && DRIVE_API_KEY ? 'bad' : 'unknown', kind: 'Google Drive',
+      msg: location.protocol.startsWith('http') && DRIVE_API_KEY ? 'Google Drive won’t open it for viewers. Share it as “Anyone with the link” (Viewer).' : 'Can’t be checked here (only on the published site).' };
+    return { state: info.canEdit ? 'warn' : 'ok', kind: 'Google Drive', msg: '“' + esc(info.name) + '”.' + (info.canEdit ? ' Shared so <b>anyone can edit it</b>: change it to Viewer.' : '') };
+  }
+  if (it === 'o') return { state: 'unknown', kind: 'OneDrive', msg: 'OneDrive can’t be checked from here: try it in the viewer.' };
+  if (it === 'b') return { state: 'unknown', kind: en.type === 'doc' ? 'Document' : 'Web page', msg: 'A web page: open it to check it’s the right one.' };
+  if (it === 'm') {
+    try {
+      const ctl = new AbortController(), r = await fetch(fileSrc(link), { signal: ctl.signal });
+      ctl.abort();
+      return r.ok ? { state: 'ok', kind: '3D model', det: 'm', msg: 'Opens.' } : { state: 'bad', kind: '3D model', msg: 'Not found (error ' + r.status + ').' };
+    } catch (e) { return { state: 'bad', kind: '3D model', msg: 'Its website doesn’t let posters load it. Put it in the site’s resources/models folder or Google Drive.' }; }
+  }
+  if ('iva'.includes(it)) return Object.assign({ kind: { i: 'Picture', v: 'Video file', a: 'Sound' }[it], det: it }, await libLoads(it, fileSrc(link)));
+  return { state: 'unknown', kind: 'Unknown', msg: 'Not sure what this is. Check it’s a link to a picture, video, sound, 3D model or web page.' };
+}
+async function checkEveryLink() {
+  if (!lib || libChecking) return;
+  libChecking = true; $('#libCheck').disabled = true;
+  const rows = lib.entries.map(en => ({ en, res: null }));
+  // the same number or name twice means pupils could get the wrong one
+  const seen = new Map();
+  rows.forEach(r => [r.en.num && 'n' + r.en.num, r.en.name && 'm' + r.en.name.toLowerCase()].filter(Boolean).forEach(k => seen.set(k, (seen.get(k) || 0) + 1)));
+  const isDup = en => (en.num && seen.get('n' + en.num) > 1) || (en.name && seen.get('m' + en.name.toLowerCase()) > 1);
+  const stateOf = r => isDup(r.en) && r.res.state === 'ok' ? 'warn' : r.res.state;
+  const shows = en => en.type === 'text' ? 'Words' : en.type && en.type !== 'unknown' ? LIB_KIND_NAME[entryKind(en)] + (en.type === 'link' || en.type === 'doc' ? ' (a button)' : '') : 'Every kind but Words';
+  const draw = () => {
+    const done = rows.filter(r => r.res), tally = s => done.filter(r => stateOf(r) === s).length;
+    $('#libReport').innerHTML = '<p class="status ' + (done.length < rows.length ? 'wait' : tally('bad') ? 'err' : tally('warn') ? 'note' : 'ok') + '">' +
+      (done.length < rows.length ? 'Checking ' + (done.length + 1) + ' of ' + rows.length + '…' :
+        'Checked ' + rows.length + ': ' + tally('ok') + ' OK' + (tally('warn') ? ', ' + tally('warn') + ' to check' : '') + (tally('bad') ? ', <b>' + tally('bad') + ' with a problem</b>' : '') + (tally('unknown') ? ', ' + tally('unknown') + ' to open and look at' : '') + '.') + '</p>' +
+      '<div class="lib-table-wrap"><table class="lib-table"><caption class="sr-only">Every link in the class link library</caption><thead><tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Pupils find it on</th><th scope="col">What it is</th><th scope="col">Result</th></tr></thead><tbody>' +
+      rows.map(r => {
+        const res = r.res || { kind: '…', msg: '' }, st = r.res ? stateOf(r) : 'wait', dup = isDup(r.en);
+        let name = esc(r.en.name || 'Row ' + r.en.row);
+        if (r.en.type !== 'text') { try { name = `<a href="${esc(new URL(r.en.link, location.href).href)}" target="_blank" rel="noopener">${name}</a>`; } catch (x) {} }
+        return `<tr class="lr-${st}"><td>${esc(r.en.num || '–')}</td><td>${name}</td><td>${esc(shows(r.en))}</td><td>${esc(res.kind || '')}</td><td><b>${LIB_STATE_WORD[st] || 'Checking…'}</b> ${res.msg || ''}` +
+          (dup ? ' <b>The same ' + (r.en.num && seen.get('n' + r.en.num) > 1 ? 'number' : 'name') + ' is used twice</b>, so pupils could get the wrong one.' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  };
+  // does the Type column agree with what the link turned out to be?
+  const typeNote = (en, res) => {
+    if (en.type === 'unknown') return 'Type “' + esc(en.typeWord) + '” isn’t one of the types, so it’s offered on every kind of thing. Use one of: ' + Library.TYPE_LIST.join(', ') + '.';
+    const said = { image: 'i', sound: 'a', model: 'm', video: 'v' }[en.type], det = res && res.det;
+    const files = 'iamv';
+    if (said && det && files.includes(said) && files.includes(det === 'y' ? 'v' : det) && said !== (det === 'y' ? 'v' : det))
+      return 'Its Type says ' + en.type + ', but it looks like ' + ({ i: 'a picture', a: 'a sound', m: 'a 3D model', v: 'a video', y: 'a video' }[det]) + '.';
+    return '';
+  };
+  draw();
+  let next = 0;
+  const worker = async () => {
+    while (next < rows.length) {
+      const r = rows[next++];
+      r.res = await libTimeout(libCheckEntry(r.en).catch(() => ({ state: 'unknown', msg: 'Couldn’t be checked.' })), 15000);
+      const tn = typeNote(r.en, r.res);
+      if (tn) { r.res.msg = (r.res.msg || '') + ' ' + tn; if (r.res.state === 'ok' || r.res.state === 'unknown') r.res.state = 'warn'; }
+      draw();
+    }
+  };
+  try { await Promise.all([worker(), worker(), worker()]); }   // three at a time
+  finally { libChecking = false; $('#libCheck').disabled = false; }
+}
+
+function initLibrary() {
+  let t = 0;
+  $('#inLib').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (Library.idFrom($('#inLib').value) !== libValue) setLibrary($('#inLib').value, false); }, 500); });
+  $('#inLib').addEventListener('change', () => { clearTimeout(t); if (Library.idFrom($('#inLib').value) !== libValue) setLibrary($('#inLib').value, false); });
+  $('#libReload').onclick = () => setLibrary(libValue, true);
+  $('#libCheck').onclick = checkEveryLink;
+  $('#libRemove').onclick = () => {
+    if (scene.some(e => e.ref) && !confirm('Things chosen from the library keep their links, but changing the sheet won’t change them any more. Stop using the library?')) return;
+    scene.forEach(e => { delete e.ref; delete e.libName; });
+    setLibrary('', false); renderList(); renderInspector(); changed(false);
+  };
+  $('#libPupil').onclick = async () => {
+    const link = location.href.split('#')[0] + '#lib=' + encodeURIComponent(libValue);
+    try { await navigator.clipboard.writeText(link); toast('Link for pupils copied'); }
+    catch (e) { prompt('Copy this link for pupils:', link); }
+  };
+  $('#libHeading').onclick = async () => {
+    const out = $('#libHeadingOut');
+    try { await navigator.clipboard.writeText(Library.HEADING); out.textContent = 'Copied: click cell A1 of a new Google Sheet and paste.'; }
+    catch (e) { out.textContent = 'Type these in row 1: Number, Type, Name, Link or text.'; }
+  };
+  $('#libFilter').oninput = drawLibTab;
+  $('#aTabOwn').onclick = () => selectAddTab('own');
+  $('#aTabLib').onclick = () => selectAddTab('lib');
+  $('#aTabs').addEventListener('keydown', ev => {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    const toLib = $('#aTabOwn').getAttribute('aria-selected') === 'true';
+    selectAddTab(toLib ? 'lib' : 'own');
+    $(toLib ? '#aTabLib' : '#aTabOwn').focus();
+    ev.preventDefault();
+  });
+  $('#libMake').onclick = () => {
+    $('#aSettings').close();
+    if (sel >= 0) select(-1);
+    if (!$('#aTabs').hidden) { selectAddTab('lib'); $('#aTabLib').focus(); }
+  };
+}
+/* ---------- Style A: the editor's layout (7 Dec, the same as the AR Panorama tour maker) ----------
+   Top bar: Poster (shape and picture), Settings (Simple / Advanced and the class link library), Scan,
+   then Try it and Share. The poster sits in the middle like a workplane; the side panel has the Add tiles
+   (and a Class library tab when there's a library), then the list of things on the poster. Choosing a
+   thing turns the side panel into its settings, with Done at the top (Esc does the same).
+   Only what's useful now: <body> carries has-picture and has-things; the CSS hides or greys what doesn't
+   help yet, and Try it waits until there's something to try. */
+function syncStage() {
+  const things = scene && scene.length > 0;
+  document.body.classList.toggle('has-things', !!things);
+  const hint = $('#aHint');
+  if (hint) hint.textContent = posterMode ? 'Drag your picture to move it. Press Done when it looks right.'
+    : sel >= 0 ? 'Drag it to move it, and pull its corners to resize it. Press Done when you’ve finished.'
+    : !things ? (poster.img ? 'Press a tile to add something to your poster.' : 'Add your poster picture, or press a tile to add something.')
+    : 'Click a thing to change it. Drag things to move them, and pull their corners to resize them.';
+  const tryBtn = $('#aTryBtn');
+  if (tryBtn) { tryBtn.disabled = !things; tryBtn.title = things ? '' : 'Add something to your poster first'; }
+}
+// The poster as it will print (with its real QR code), for Try it and Share.
+function drawShareViews() {
+  for (const [dlg, cv] of [['#aTry', '#aTryCanvas'], ['#aShare', '#aShareCanvas']]) {
+    if ($(dlg) && $(dlg).open) drawPoster($(cv), 1000);
+  }
+}
+function openDialog(sel) { const d = $(sel); if (!d.open) d.showModal(); }
+
+function initMakerUi() {
+  document.querySelectorAll('.a-dialog').forEach(d => {
+    d.addEventListener('click', ev => {
+      if (ev.target.closest('[data-close]')) { d.close(); return; }
+      if (ev.target === d) d.close();                       // a click on the dimmed backdrop
+    });
+  });
+  $('#aPosterBtn').onclick = () => openDialog('#aPoster');
+  $('#aPickPoster').onclick = () => openDialog('#aPoster');
+  $('#aSettingsBtn').onclick = () => openDialog('#aSettings');
+  // A new picture or "Move and resize it": back to the poster, so you can see it
+  $('#posterFile').addEventListener('change', () => { if ($('#posterFile').files[0]) $('#aPoster').close(); });
+  $('#dropZone').addEventListener('drop', () => setTimeout(() => $('#aPoster').close(), 0));
+  $('#movePoster').addEventListener('click', () => { $('#aPoster').close(); setPosterMode(true); syncStage(); });
+  $('#posterDone').addEventListener('click', () => syncStage());
+  $('#sampleBtn').addEventListener('click', () => { if (scene.length) $('#aPoster').close(); });
+
+  $('#aTryBtn').onclick = async () => {
+    if (!scene.length) return;
+    await updateExport();
+    openDialog('#aTry'); drawShareViews();
+  };
+  $('#aTryShare').onclick = () => { $('#aTry').close(); openDialog('#aShare'); drawShareViews(); };
+  $('#aShareBtn').onclick = async () => { await updateExport(); openDialog('#aShare'); drawShareViews(); };
+
+  $('#aBack').onclick = () => select(-1);
+  // Esc in the side panel: Done (dialogs close themselves with Esc)
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || $('#editor').hidden || document.querySelector('dialog[open]')) return;
+    if (posterMode) { setPosterMode(false); syncStage(); return; }
+    if (sel >= 0 && ev.target.closest('#aSide')) select(-1);
+  });
+  syncStage();
+}
+// First visit: a fresh editor with no picture and nothing on it starts with "Your poster" open.
+function firstVisit() {
+  if ($('#editor').hidden || scene.length) return;
+  let saved = false; try { saved = !!localStorage.getItem('arPoster'); } catch (e) {}
+  if (!saved && !poster.img) openDialog('#aPoster');
+}
 /* ---------- Viewer ---------- */
 let stream = null, running = false, held = false, lastSeen = 0, pose = null;
 const work = document.createElement('canvas');
@@ -2812,10 +3838,11 @@ function poseFromH(h, f, cx, cy) {
   return { R: [r1, r2, r3], t };   // columns of the rotation: r1, r2, r3 (poster x, y, z in camera space)
 }
 
-function makeStage(canvas) {
-  let L = null, renderer, scene, camera, root, sun, shade, env;
+// editor: the editor's 3D view (models that build themselves stay together until testBuild).
+function makeStage(canvas, editor) {
+  let L = null, renderer, scene, camera, root, sun, shade, env, moves = null;
   const items = new Map();   // element -> { stand, spin, e }
-  let wantRender = true, spinning = false, last = 0;
+  let wantRender = true, spinning = false, last = 0, lastCall = 0;
   const st = {
     ready: false, count: 0,
     async init() {
@@ -2855,11 +3882,24 @@ function makeStage(canvas) {
         it.stand.add(it.spin); it.spin.add(it.fit); it.fit.add(it.turn);
         items.set(e, it); root.add(it.stand);
         try {
-          const gl = await new L.GLTFLoader().loadAsync(fileSrc(e.url));
-          gl.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
-          it.turn.add(gl.scene); it.model = gl.scene;
+          let model;
+          if (GLTF_NAME.test(e.url)) model = (await new L.GLTFLoader().loadAsync(fileSrc(e.url))).scene;
+          else {
+            // No .glb/.gltf in the name (a Tinkercad zip, or a Google Drive link): the first bytes say which it is.
+            const r = await fetch(fileSrc(e.url));
+            if (!r.ok) throw new Error('error ' + r.status);
+            const buf = await r.arrayBuffer();
+            e._zip = isZipBytes(buf);
+            if (e._zip) {
+              const tc = await loadTinkercad(T, buf);
+              model = tc.scene; it.parts = tc.parts; it.partSize = tc.size;
+              if (!moves) moves = buildMoves(T);
+            } else model = (await new L.GLTFLoader().parseAsync(buf, fileSrc(e.url).replace(/[^\/]*([?#].*)?$/, ''))).scene;
+          }
+          model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+          it.turn.add(model); it.model = model;
           st.place(e);
-        } catch (err) { it.failed = true; mediaIssues.push({ t: Math.round(performance.now()), code: '3d-stand', msg: String(err && err.message || err).slice(0, 80) }); }
+        } catch (err) { it.failed = true; e._why = err && /zip|Tinkercad/.test(err.message) ? err.message : ''; mediaIssues.push({ t: Math.round(performance.now()), code: '3d-stand', msg: String(err && err.message || err).slice(0, 80) }); }
       });
       await Promise.all(jobs);
       for (const e of els) st.place(e);   // turned or moved since
@@ -2873,6 +3913,8 @@ function makeStage(canvas) {
       const it = items.get(e); if (!it || !it.model) return;
       const T = L.T, q = (e.q || [0, 0, 0]).map(v => v * Math.PI / 180);
       it.turn.rotation.set(q[1], q[0], q[2], 'YXZ');
+      // A model that builds itself is measured with its parts together (they may be apart just now).
+      if (it.parts) { it.buildKey = ''; placeParts(T, moves, it, null, 0); }
       it.fit.position.set(0, 0, 0); it.fit.scale.setScalar(1); it.fit.updateMatrixWorld(true);
       const tmp = new T.Group(); tmp.add(it.fit); tmp.updateMatrixWorld(true);
       const box = new T.Box3().setFromObject(it.turn), size = box.getSize(new T.Vector3()), mid = box.getCenter(new T.Vector3());
@@ -2887,8 +3929,14 @@ function makeStage(canvas) {
       const Rz = new T.Matrix4().set(c, -sn, 0, 0, sn, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
       it.stand.matrix.copy(new T.Matrix4().makeTranslation(e.x + e.w / 2, e.y + e.h / 2, -(e.z || 0)).multiply(Rz).multiply(B));
       it.stand.matrixWorldNeedsUpdate = true;
+      if (it.parts) it.buildKey = '';   // (the parts go back where the build has them on the next frame)
       wantRender = true;
     },
+    // Builds itself: play it once in the editor's 3D view, or again in the viewer (a tap on the model).
+    testBuild(e) { const it = items.get(e); if (it && it.parts && e.build) { it.buildTest = 1; it.buildT0 = 0; wantRender = true; } return !!(it && it.parts); },
+    replay(e) { const it = items.get(e); if (it && it.parts && e.build) { it.buildT0 = 0; wantRender = true; } },
+    // Is this item a Tinkercad model with separate parts? (null: not loaded yet)
+    partsOf(e) { const it = items.get(e); return it && it.model ? (it.parts ? it.parts.length : 0) : null; },
     // The camera, from rotation rows R (poster axes in camera space, as columns) and translation t,
     // focal length f and the canvas size in CSS pixels.
     setCamera(R, t, f, W, H) {
@@ -2913,6 +3961,17 @@ function makeStage(canvas) {
     },
     render(now) {
       if (!st.ready || !items.size) return;
+      // Builds itself. The viewer only draws while the poster is in view, so a gap means it was lost (or
+      // hidden): it plays again from the start when the poster is found again.
+      const gap = lastCall && now - lastCall > 1000;
+      lastCall = now;
+      for (const it of items.values()) {
+        if (!it.parts || !it.model) continue;
+        if (gap) it.buildT0 = 0;
+        const B = it.e.build, v = buildAmount(B, it, editor ? !!it.buildTest : true, editor, now);
+        if (placeParts(L.T, moves, it, B, v)) wantRender = true;
+        if (B && (editor ? it.buildTest : (B.repeat || !it.buildT0 || now - it.buildT0 < buildLength(B) * 1000 + 200))) wantRender = true;
+      }
       if (spinning) {
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
         for (const it of items.values()) if (it.e.f & AUTO) it.spin.rotation.y += dt * 20 * Math.PI / 180;
@@ -2953,7 +4012,7 @@ async function setupStandModels() {
   if (!viewStage) viewStage = makeStage($('#stand3d'));
   try {
     const failed = await viewStage.setItems(els);
-    failed.forEach(e => { const w = $('#layer').querySelector(`.ar-el[data-mid="${scene.indexOf(e)}"]`); if (w) whyFailed(fileSrc(e.url), '3D model').then(m => showTrouble(w, m || "This 3D model couldn't be loaded.", '3d', null, e.w * UNIT, e.h * UNIT)); });
+    failed.forEach(e => { const w = $('#layer').querySelector(`.ar-el[data-mid="${scene.indexOf(e)}"]`); if (w && e._why) showTrouble(w, e._why, '3d', null, e.w * UNIT, e.h * UNIT); else if (w) whyFailed(fileSrc(e.url), '3D model').then(m => showTrouble(w, m || "This 3D model couldn't be loaded.", '3d', null, e.w * UNIT, e.h * UNIT)); });
   } catch (err) {
     mediaIssues.push({ t: Math.round(performance.now()), code: '3d-lib', msg: String(err && err.message || err).slice(0, 80) });
     $('#layer').querySelectorAll('.ar-el[data-mid]').forEach(w => showTrouble(w, "This browser couldn't start the 3D view. Updating the phone's software may help.", '3d', null, w.offsetWidth, w.offsetHeight));
@@ -3044,7 +4103,7 @@ function set3dPreview(on) {
     if (typeof setPosterMode === 'function') setPosterMode(false);
     pv3d = { az: 20, el: 48 };
     pv.classList.add('pv3d'); b.setAttribute('aria-pressed', 'true'); b.textContent = '2D view';
-    if (!editorStage) editorStage = makeStage($('#pvStand'));
+    if (!editorStage) editorStage = makeStage($('#pvStand'), true);
     $('#pvStand').hidden = false; $('#pv3dBar').hidden = false;
     renderPreview(); renderInspector();
     const loop = now => { if (!pv3d) return; editorStage.render(now); pv3dRaf = requestAnimationFrame(loop); };
@@ -5170,6 +6229,8 @@ async function route() {
     syncShapeUI();
     showLayoutNote();
     sel = -1; setPosterMode(false);
+    $('#aSide').classList.remove('editing'); $('#aEditingBar').hidden = true;
+    document.querySelectorAll('#editor dialog[open]').forEach(d => d.close());
     renderList(); renderInspector();
     drawPreviewPoster(); renderPreview();
     updateExport();
@@ -5178,10 +6239,12 @@ async function route() {
 
 boot.libs.then(async () => {
   initEditor();
+  initMakerUi();
   initViewer();
   addEventListener('hashchange', route);
   await route();
   boot.end();
+  firstVisit();
 });
 </script>
 </body>

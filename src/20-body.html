@@ -1,0 +1,399 @@
+</style>
+</head>
+<body class="booting">
+
+<!-- Loading screen: covers (and greys out) the page until everything needed has arrived. -->
+<div id="boot" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="boot-card">
+    <svg class="boot-glass" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M12 5h24M12 43h24" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M14 5c0 10 7 13 10 19-3 6-10 9-10 19h20c0-10-7-13-10-19 3-6 10-9 10-19" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+      <path class="sand-top" d="M17 10h14c-1 5-5 8-7 11-2-3-6-6-7-11z" fill="currentColor"/>
+      <path class="sand-bot" d="M24 31c-3 3-7 5-7 9h14c0-4-4-6-7-9z" fill="currentColor"/>
+    </svg>
+    <div class="boot-pct">0%</div>
+    <div class="boot-bar"><i></i></div>
+    <p class="boot-msg">Loading Poster AR…</p>
+  </div>
+</div>
+<script>
+/* Loading screen. Tasks (the code libraries, fonts, then the poster's videos and pictures) each report
+   progress from 0 to 1; the screen shows the weighted total and goes once everything is ready
+   (or after a time limit, so a blocked site can never leave it stuck). Runs before the main code,
+   so the libraries start downloading straight away. */
+const boot = (() => {
+  const el = document.getElementById('boot'), pct = el.querySelector('.boot-pct'), bar = el.querySelector('.boot-bar i'), msg = el.querySelector('.boot-msg');
+  let tasks = [], shown = 0, raf = 0, ending = false, limit = 0, onEnd = null;
+  const total = () => { let w = 0, p = 0; tasks.forEach(t => { w += t.w; p += t.w * t.p; }); return w ? p / w : 0; };
+  function draw() {
+    raf = 0;
+    const target = total();
+    shown += Math.max(0.004, (target - shown) * 0.2);         // glide towards the real figure
+    if (shown > target) shown = target;
+    const v = Math.floor(shown * 100);
+    pct.textContent = v + '%'; bar.style.width = (shown * 100) + '%'; el.setAttribute('aria-valuenow', v);
+    if (shown < target) raf = requestAnimationFrame(draw);
+    else if (ending && target >= 1) finish();
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  function finish() {
+    if (el.hidden) return;
+    clearTimeout(limit); ending = false;
+    document.body.classList.remove('booting');
+    document.querySelectorAll('[data-boot-inert]').forEach(n => { n.inert = false; n.removeAttribute('data-boot-inert'); });
+    el.classList.add('done'); setTimeout(() => { el.hidden = true; el.classList.remove('done'); }, 250);
+    if (onEnd) { const f = onEnd; onEnd = null; f(); }
+  }
+  const api = {
+    // Show the screen (again) with a message; everything else can't be clicked or tabbed to meanwhile.
+    show(text) {
+      tasks = []; shown = 0; ending = false; el.hidden = false; msg.textContent = text || 'Loading…';
+      document.body.classList.add('booting');
+      for (const n of document.body.children) if (n !== el && n.tagName !== 'SCRIPT' && !n.inert) { n.inert = true; n.setAttribute('data-boot-inert', ''); }
+      kick();
+    },
+    task(w = 1) {
+      const t = { w, p: 0 }; tasks.push(t); kick();
+      return { progress(p) { if (p > t.p) { t.p = Math.min(1, p); kick(); } }, done() { this.progress(1); } };
+    },
+    // Wait for a promise, but never longer than `ms`.
+    wait(promise, w = 1, ms = 8000) {
+      const t = api.task(w); let timer;
+      return Promise.race([Promise.resolve(promise).catch(() => {}), new Promise(r => { timer = setTimeout(r, ms); })])
+        .then(() => { clearTimeout(timer); t.done(); });
+    },
+    // No more tasks: go when they're all done (at most `ms` from now).
+    end(ms = 15000, then) { ending = true; onEnd = then || null; clearTimeout(limit); limit = setTimeout(finish, ms); kick(); },
+    // A code library, downloaded with progress (size: roughly how big it is, for the percentage),
+    // then run. If downloading it that way fails, the browser fetches it normally instead.
+    lib(url, size, w) {
+      const t = api.task(w);
+      const run = text => new Promise((res, rej) => {
+        const s = document.createElement('script');
+        if (text != null) { s.text = text; document.head.appendChild(s); res(text); return; }
+        s.src = url; s.onload = () => res(null); s.onerror = rej; document.head.appendChild(s);
+      });
+      return fetch(url).then(async r => {
+        if (!r.ok || !r.body) throw new Error('fetch');
+        const reader = r.body.getReader(), parts = []; let got = 0;
+        for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; t.progress(Math.min(0.97, got / size)); }
+        return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+      }).then(run, () => run(null)).then(text => { t.done(); return text; }, () => { t.done(); return null; });
+    }
+  };
+  api.show('Loading Poster AR…');
+  api.libs = Promise.all([
+    api.lib("https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js", 257000, 6),
+    api.lib("https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js", 21000, 1)
+  ]).then(([jsqrText]) => { api.jsqrText = jsqrText; });
+  api.wait(document.fonts ? document.fonts.ready : null, 1, 4000);
+  return api;
+})();
+</script>
+
+<!-- Icons -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-frame" viewBox="0 0 32 32"><path d="M3 3h26v26H12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M3 3v16" stroke="currentColor" stroke-width="4"/><rect x="2" y="22" width="8" height="8" fill="currentColor"/><rect x="4" y="24" width="2" height="2" fill="#fff"/></symbol>
+    <symbol id="i-t" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-b" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-l" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-m" viewBox="0 0 24 24"><path d="M12 2.8l8.2 4.6v9.2L12 21.2l-8.2-4.6V7.4z M3.8 7.4L12 12l8.2-4.6 M12 12v9.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="currentColor"/><path d="M4 18l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-y" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9v6l5-3z" fill="currentColor"/></symbol>
+    <symbol id="i-v" viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 10l6-3v10l-6-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-a" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="16" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-g" viewBox="0 0 24 24"><path d="M8.5 3h7l6.5 11-3.5 6h-13L2 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 3L15 14H2M15.5 3L9 14l-3.5 6" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-o" viewBox="0 0 24 24"><path d="M7 18.5h11a4 4 0 0 0 .6-7.95A6 6 0 0 0 7.1 9.1 4.75 4.75 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 12v4l3.5-2z" fill="currentColor"/></symbol>
+    <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4.5h4.5v15H4zM8.5 4.5H13v15H8.5zM14 5.6l4.3-1.2 3.9 14.5-4.3 1.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 8h4.5M8.5 16H13" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.5L5 15a2 2 0 0 1 3.4-2L9 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div id="editor" hidden>
+  <!--
+    The editor, "style A" (7 Dec, the same layout as the AR Panorama tour maker): a workplane like Tinkercad.
+    The poster in the middle, tiles to add things on the right, and the chosen thing's settings in the same panel
+    (with Done at the top). The poster picture, settings (and the teacher's class link library), trying it and
+    sharing it open as big panels (<dialog>s) over the top. See "Style A" in the script.
+  -->
+  <header class="a-top">
+    <a class="a-logo" href="#" aria-label="Poster AR: start again"><svg aria-hidden="true"><use href="#i-frame"/></svg></a>
+    <span class="a-brand">Poster AR</span>
+    <div class="a-tools" role="group" aria-label="Poster">
+      <button type="button" class="a-tool" id="aPosterBtn" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-i"/></svg>Poster</button>
+      <button type="button" class="a-tool" id="aSettingsBtn" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
+      <a class="a-tool" href="#scan"><svg aria-hidden="true"><use href="#i-scan"/></svg>Scan</a>
+    </div>
+    <span class="a-grow"></span>
+    <button type="button" class="a-btn a-try" id="aTryBtn" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#i-play"/></svg>Try it</button>
+    <button type="button" class="a-btn a-share" id="aShareBtn" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-share"/></svg>Share</button>
+  </header>
+
+  <div class="a-work">
+    <!-- ============ The poster (the workplane) ============ -->
+    <section class="stage-wrap a-stage" aria-labelledby="aStageH">
+      <div class="a-pv-head">
+        <h2 id="aStageH" class="sr-only">Your poster</h2>
+        <p class="a-hint" id="aHint">Add your poster picture, or press a tile to add something.</p>
+      </div>
+      <div id="preview"><div id="pvLayer"><canvas id="pvPoster"></canvas></div><div id="pvLayer3d"></div><canvas id="pvStand" hidden aria-hidden="true"></canvas>
+        <div id="pv3dHandles" hidden>
+          <span class="h-stem"></span>
+          <span class="h3d h-base" data-h="base"></span>
+          <button type="button" class="h3d" data-h="lift" title="Drag up or down to raise or lower it" aria-label="Raise or lower">↕</button>
+          <button type="button" class="h3d" data-h="turn" title="Drag left or right to turn it" aria-label="Turn">⟲</button>
+          <button type="button" class="h3d" data-h="size" title="Drag in or out to make it smaller or bigger" aria-label="Size">⤢</button>
+        </div>
+        <div id="pv3dBar" class="pv3d-bar" hidden>
+          <span>View:</span>
+          <button class="btn" type="button" data-cam="front">Straight on</button>
+          <button class="btn" type="button" data-cam="angle">Angle</button>
+          <button class="btn" type="button" data-cam="low">Low</button>
+          <button class="btn" type="button" data-cam="side">Side</button>
+          <small id="pv3dMsg">Drag empty space to look around. Drag a thing to move it.</small>
+        </div></div>
+      <button type="button" class="a-btn a-primary a-pick-poster" id="aPickPoster"><svg aria-hidden="true"><use href="#i-up"/></svg>Add your poster picture</button>
+      <div class="stage-chip" id="posterChip" hidden>
+        <span>Drag to move your picture</span>
+        <label class="chip-size">Size <input type="range" id="posterScale" min="0.3" max="3" step="0.01" value="1"></label>
+        <button type="button" class="btn small" id="fillBtn">Fill frame</button>
+        <button type="button" class="btn small" id="fitBtn">Show all</button>
+        <button type="button" class="btn small primary" id="posterDone">Done</button>
+      </div>
+      <div class="stage-tools" role="group" aria-label="Zoom">
+        <button class="btn" id="zoomOut" aria-label="Zoom out">−</button>
+        <button class="btn" id="zoomFit">Fit</button>
+        <button class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+        <button class="btn" id="view3d" aria-pressed="false" title="See the poster from an angle, and arrange things in 3D">3D view</button>
+      </div>
+    </section>
+
+    <!-- ============ Right: add things, then change the chosen one ============ -->
+    <aside class="a-side" id="aSide" aria-label="Things on your poster">
+      <div class="a-editing-bar" id="aEditingBar" hidden>
+        <button type="button" class="a-back" id="aBack"><svg aria-hidden="true"><use href="#i-back"/></svg>Done</button>
+      </div>
+      <div id="inspector" class="inspector" hidden></div>
+
+      <div class="a-adding">
+        <h2 class="a-h" id="aAddH">Add to your poster</h2>
+        <div class="a-tabs" role="tablist" aria-label="What to add" id="aTabs" hidden>
+          <button type="button" role="tab" id="aTabOwn" aria-selected="true" aria-controls="aPaneOwn">Make your own</button>
+          <button type="button" role="tab" id="aTabLib" aria-selected="false" aria-controls="aPaneLib" tabindex="-1">Class library</button>
+        </div>
+        <div id="aPaneOwn" role="tabpanel" aria-labelledby="aAddH">
+          <div class="add-kinds" id="palette" role="group" aria-labelledby="aAddH"></div>
+          <p class="help a-add-help">It appears in the middle of your poster. Drag it into place, and pull its corners to resize it.</p>
+        </div>
+        <div id="aPaneLib" role="tabpanel" aria-labelledby="aTabLib" hidden>
+          <div class="a-lib-filters" id="libFilters" role="group" aria-label="Show only"></div>
+          <input type="search" id="libFilter" placeholder="Find…" aria-label="Find in the class link library" hidden>
+          <div class="a-lib-list" id="libList"></div>
+          <p class="help">Click one to add it to your poster. Your teacher chose these.</p>
+        </div>
+      </div>
+
+      <div class="a-inposter">
+        <h2 class="a-h a-h-small" id="aListH">On your poster <span id="aCount"></span></h2>
+        <p class="help" id="layersHead" hidden>Top first. Drag ⠿ to change which is in front.</p>
+        <ul class="layers" id="list" aria-labelledby="aListH"></ul>
+        <p class="help" id="layersEmpty">Nothing yet. Choose a tile above.</p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ The poster picture and shape ============ -->
+  <dialog class="a-dialog a-posterdlg" id="aPoster" aria-labelledby="aPosterH">
+    <div class="a-dlg-head">
+      <h2 id="aPosterH">Your poster</h2>
+      <p>Choose its shape and the picture people will point their phones at.</p>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-dlg-body a-poster-grid">
+      <section class="a-card" aria-labelledby="aShapeH">
+        <h3 id="aShapeH" class="a-card-h">Shape</h3>
+        <div class="seg" id="shapePick" role="radiogroup" aria-label="Poster shape"></div>
+        <p class="hint" id="layoutNote" hidden></p>
+        <div class="a-frame-explain"><svg aria-hidden="true"><use href="#i-frame"/></svg><p>Your poster gets a thick black frame with the QR code in the bottom-left corner. The camera follows the frame, so keep that corner of your picture clear.</p></div>
+      </section>
+      <section class="a-card" aria-labelledby="aPicH">
+        <h3 id="aPicH" class="a-card-h">Picture</h3>
+        <label class="upload" id="dropZone">
+          <svg aria-hidden="true"><use href="#i-up"/></svg>
+          <b id="uploadLabel">Choose your poster picture</b>
+          <small class="hint" style="margin:0">or drop it here. It stays on this computer.</small>
+          <input type="file" id="posterFile" accept="image/*">
+        </label>
+        <div id="posterCtl" hidden>
+          <div class="row">
+            <button type="button" class="btn" id="movePoster" aria-pressed="false"><svg aria-hidden="true"><use href="#i-move"/></svg>Move and resize it</button>
+            <button type="button" class="btn ghost danger" id="removePoster">Remove picture</button>
+          </div>
+        </div>
+        <p class="hint" style="margin:12px 0 0">No picture yet? You can add things first, or download <b>Frame only</b> (in Share) to lay over a Canva design of the same shape.</p>
+      </section>
+    </div>
+    <div class="a-dlg-foot">
+      <button type="button" class="a-btn a-ghost-btn" id="sampleBtn">Load an example</button>
+      <span class="a-grow"></span>
+      <button type="button" class="a-btn a-primary" data-close>Start making →</button>
+    </div>
+  </dialog>
+
+  <!-- ============ Settings (and the teacher's class link library) ============ -->
+  <dialog class="a-dialog a-settings" id="aSettings" aria-labelledby="aSettingsH">
+    <div class="a-dlg-head">
+      <h2 id="aSettingsH">Settings</h2>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-dlg-body a-settings-body">
+      <section class="a-card" aria-labelledby="aOptsH">
+        <h3 id="aOptsH" class="a-card-h">How many options to show</h3>
+        <div class="mode-switch" role="group" aria-label="How many options to show">
+          <button type="button" data-mode="simple" aria-pressed="true">Simple</button><button type="button" data-mode="adv" aria-pressed="false">Advanced</button>
+        </div>
+        <p class="hint" style="margin:10px 0 0"><b>Advanced</b> adds exact sizes, positions and angles to each thing's settings. This computer remembers your choice.</p>
+      </section>
+
+      <section class="a-card a-teacher" aria-labelledby="aTeacherH">
+        <h3 id="aTeacherH" class="a-card-h"><span class="a-badge" aria-hidden="true"><svg><use href="#i-lib"/></svg></span>For teachers: class link library <small class="lib-n" id="libCount"></small></h3>
+        <p class="hint">Put a class's videos, sounds, pictures, 3D models, links and longer text in a <b>Google Sheet</b> once, then pupils choose from it instead of pasting long links. The QR code only holds short numbers like <b>#3</b>, and fixing something in the sheet fixes every poster that uses it, even printed ones.</p>
+        <ol class="lib-steps">
+          <li>Make a Google Sheet with four columns, in this order: <b>Number | Type | Name | Link or text</b>. <button type="button" class="btn small" id="libHeading"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy the heading row</button> <small class="hint" id="libHeadingOut" aria-live="polite"></small></li>
+          <li>One thing per row. <b>Type</b> is <b>image</b>, <b>video</b>, <b>sound</b>, <b>3D</b>, <b>link</b>, <b>document</b> or <b>text</b>. For <b>text</b>, type the words in the last column (as long as you like). Any link that works elsewhere here works in the sheet, including Google Drive, OneDrive, YouTube and files in this site's <b>resources</b> folder.</li>
+          <li>Share it as <b>Anyone with the link → Viewer</b> and paste its address below.</li>
+        </ol>
+        <label class="field"><span>Google Sheet link</span><input id="inLib" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" aria-describedby="libStatus"></label>
+        <p class="note-box" id="libStatus" role="status" aria-live="polite" hidden></p>
+        <div class="row" id="libActs" hidden>
+          <button type="button" class="btn small" id="libCheck">Check every link</button>
+          <button type="button" class="btn small ghost" id="libReload">Reload the sheet</button>
+          <a class="btn small ghost" id="libOpen" target="_blank" rel="noopener">Open the sheet</a>
+          <button type="button" class="btn small ghost danger" id="libRemove">Stop using it</button>
+        </div>
+        <div class="a-lib-contents" id="libContents" hidden>
+          <div class="a-lib-contents-head">
+            <h4 class="a-pupil-h">What’s in it</h4>
+            <button type="button" class="btn small" id="libMake">Make a poster with it</button>
+          </div>
+          <div id="libGroups"></div>
+        </div>
+        <div class="a-pupil-link" id="libPupilBox" hidden>
+          <h4 class="a-pupil-h">The link for your pupils</h4>
+          <p class="hint" style="margin:0 0 10px">Pupils who open it get a <b>Class library</b> tab beside the tiles, with your sheet's things as buttons, and <b>Choose from the class link library</b> on each thing. Changes to the sheet reach them within a minute, without reloading.</p>
+          <button type="button" class="btn small primary" id="libPupil"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy the link for pupils</button>
+        </div>
+        <div class="lib-report" id="libReport" aria-live="polite"></div>
+        <p class="hint" style="margin:12px 0 0">Each sheet is one set: make another sheet (or another tab, shared with its own link) for another topic or class. A CSV file works too, such as <b>resources/links/example.csv</b>.</p>
+      </section>
+    </div>
+    <div class="a-dlg-foot">
+      <button type="button" class="a-btn a-primary" data-close>Done</button>
+    </div>
+  </dialog>
+
+  <!-- ============ Try it: the real poster on the screen, to scan with a phone ============ -->
+  <dialog class="a-dialog a-tryit" id="aTry" aria-labelledby="aTryH">
+    <div class="a-dlg-head">
+      <h2 id="aTryH"><span class="a-badge a-green" aria-hidden="true"><svg><use href="#i-play"/></svg></span>Try your poster</h2>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-try-body">
+      <div class="a-try-side">
+        <div class="a-try-tip"><span class="a-tip-ico" aria-hidden="true"><svg><use href="#i-phone"/></svg></span>Open your phone's camera and scan the QR code on this screen.</div>
+        <div class="a-try-tip"><span class="a-tip-ico" aria-hidden="true"><svg><use href="#i-frame"/></svg></span>Then point the phone at the poster. It works on the screen, just like on paper.</div>
+        <div class="a-try-tip"><span class="a-tip-ico" aria-hidden="true"><svg><use href="#i-hand"/></svg></span>Tap things to play them. Is everything easy to read?</div>
+        <p class="a-try-small">Turn the screen's brightness up, and zoom the page out if the poster doesn't fit.</p>
+      </div>
+      <div class="a-try-poster"><canvas id="aTryCanvas" role="img" aria-label="Your poster with its QR code"></canvas></div>
+      <div class="a-try-side a-try-end">
+        <a class="a-btn a-ghost-btn" id="testLink" href="#" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-phone"/></svg>Open the viewer in a new tab ↗</a>
+        <button type="button" class="a-btn a-ghost-btn" data-close>← Back to making</button>
+        <button type="button" class="a-btn a-share" id="aTryShare">It’s ready: Share it →</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ============ Share and print ============ -->
+  <dialog class="a-dialog a-sharing" id="aShare" aria-labelledby="aShareH">
+    <div class="a-dlg-head">
+      <h2 id="aShareH">Share and print</h2>
+      <button type="button" class="a-close" data-close aria-label="Close">×</button>
+    </div>
+    <div class="a-share-body">
+      <div class="a-share-pic"><canvas id="aShareCanvas" role="img" aria-label="Your poster, ready to print"></canvas></div>
+      <div class="a-share-do">
+        <button type="button" class="btn a-big" id="dlPoster"><svg aria-hidden="true"><use href="#i-dl"/></svg>Download poster</button>
+        <div class="a-two">
+          <button type="button" class="btn a-mid" id="dlFrame"><svg aria-hidden="true"><use href="#i-dl"/></svg>Frame only</button>
+          <button type="button" class="btn a-mid" id="copyBtn"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy link</button>
+        </div>
+        <p class="a-keep">Print at actual size (turn off "fit to page") and keep the white edge around the frame. <b>Frame only</b> has a see-through middle for laying over a Canva design of the same shape. <b>Want to change it later?</b> Keep the link: open it on a phone and press <b>Edit</b>.</p>
+        <p class="note-box" id="qrInfo"></p>
+        <details class="disc">
+          <summary><span class="disc-t">What the QR code opens</span><span class="disc-sub">The scene link, or your own link (a Google Slide, say)</span></summary>
+          <div class="disc-body">
+            <div class="choice" role="radiogroup" aria-label="What the QR code opens">
+              <label><input type="radio" name="qrsrc" value="long" checked><span><b>The scene link</b><small>Simplest. The QR code changes when you edit, so reprint after changes.</small></span></label>
+              <label><input type="radio" name="qrsrc" value="own"><span><b>My own link</b><small>For example a Google Slide with the scene link on it. Print once, then just update the Slide.</small></span></label>
+            </div>
+            <label class="field" id="ownWrap" hidden><span>Your link</span><input id="ownLink" type="url" placeholder="https://docs.google.com/presentation/…"></label>
+          </div>
+        </details>
+        <details class="disc">
+          <summary><span class="disc-t">Show the link</span><span class="disc-sub">Everything you added lives in it</span></summary>
+          <div class="disc-body">
+            <div class="linkbox"><input type="text" id="longLink" readonly aria-label="Scene link"></div>
+            <small class="hint"><span id="linkLen">0</span> characters.<span id="libLinkNote" hidden> Things from the class link library are short numbers in it, so keep the sheet shared.</span></small>
+          </div>
+        </details>
+      </div>
+    </div>
+  </dialog>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="viewer" hidden>
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="layer"></div>
+  <div id="layer3d"></div>
+  <canvas id="stand3d" aria-hidden="true"></canvas>
+  <div id="guide" hidden aria-hidden="true"><svg id="guideSvg"></svg><p id="guideMsg"></p></div>
+  <div id="hud">
+    <div class="hud-btns">
+      <button id="holdBtn">Hold</button>
+      <button id="camBtn" title="Switch camera">Camera</button>
+      <button id="editBtn">Edit</button>
+    </div>
+    <button id="statsBtn" type="button" aria-expanded="false" aria-controls="statsPanel">stats</button>
+  </div>
+  <!-- Tracking details (what it's following, pictures per second): tucked away unless asked for. -->
+  <div id="statsPanel" hidden>
+    <span id="status">Starting…</span>
+    <div class="stats-row">
+      <button id="recBtn" hidden title="Record a tracking test to send to the developer">● Record test</button>
+      <button id="statsHide" type="button">Hide</button>
+    </div>
+  </div>
+  <div id="hudNote" role="status" aria-live="polite" hidden></div>
+  <div id="startPanel">
+    <svg class="frame-icon" style="color:#fff"><use href="#i-frame"/></svg>
+    <p id="startMsg">Point your camera at the poster.</p>
+    <button id="startBtn">Start camera</button>
+    <button id="otherCamBtn" hidden>Try another camera</button>
+  </div>
+</div>
+<script>
